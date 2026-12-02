@@ -33,11 +33,120 @@ if [ "${1:-}" = "self-install" ]; then
     exit 0
 fi
 
+ACP_JSON="${HOME}/.jetbrains/acp.json"
+
+# Add the entry "<NAME>" to ~/.jetbrains/acp.json (skipped if already present).
+# usage: acp_json_register <name> <command> <agent>
+acp_json_register() {
+    local NAME="$1" ENTRY_CMD="$2" AGENT_NAME="$3" TMP_JSON
+    # Register the agent in the JetBrains acp.json (JSON with // comments, so no jq):
+    # skipped if an entry with this name already exists; file and the sections
+    # default_mcp_settings / agent_servers are created if missing.
+    mkdir -p "$(dirname "${ACP_JSON}")" || return 1
+    if [ ! -s "${ACP_JSON}" ]; then
+        printf '{\n}\n' > "${ACP_JSON}" || return 1
+    fi
+    # Add a missing top-level section right after the opening "{" of the file.
+    ensure_section() {
+        local key="$1" block="$2" tmp
+        grep -v '^[[:space:]]*//' "${ACP_JSON}" | grep -q "\"${key}\"" && return 0
+        tmp="$(mktemp "${ACP_JSON}.XXXXXX")" || return 1
+        awk -v block="${block}" '
+            { line[NR] = $0 }
+            END {
+                for (i = 1; i <= NR; i++) {
+                    print line[i]
+                    if (!done && line[i] ~ /^[[:space:]]*\{[[:space:]]*$/) {
+                        done = 1
+                        nxt = ""
+                        for (j = i + 1; j <= NR; j++) {
+                            if (line[j] ~ /^[[:space:]]*$/ || line[j] ~ /^[[:space:]]*\/\//) continue
+                            nxt = line[j]; break
+                        }
+                        print block ((nxt ~ /^[[:space:]]*\}/) ? "" : ",")
+                    }
+                }
+                if (!done) exit 1
+            }' "${ACP_JSON}" > "${tmp}" || { rm -f "${tmp}"; return 1; }
+        mv -f "${tmp}" "${ACP_JSON}" || return 1
+        echo "added \"${key}\" section to ${ACP_JSON}"
+    }
+    ensure_section agent_servers '  "agent_servers": {
+  }' || { echo "could not patch ${ACP_JSON}, fix it by hand" >&2; return 1; }
+    ensure_section default_mcp_settings '  "default_mcp_settings": {
+    "use_custom_mcp": false,
+    "use_idea_mcp": false
+  }' || { echo "could not patch ${ACP_JSON}, fix it by hand" >&2; return 1; }
+    if grep -v '^[[:space:]]*//' "${ACP_JSON}" | grep -qF "\"${NAME}\""; then
+        echo "${ACP_JSON} already has \"${NAME}\", skipped"
+    else
+        TMP_JSON="$(mktemp "${ACP_JSON}.XXXXXX")" || return 1
+        # Insert the entry right after the line opening agent_servers; add a comma
+        # unless the next real line closes the object.
+        awk -v name="${NAME}" -v cmd="${ENTRY_CMD}" -v agent="${AGENT_NAME}" '
+            { line[NR] = $0 }
+            END {
+                done = 0
+                for (i = 1; i <= NR; i++) {
+                    print line[i]
+                    if (!done && line[i] ~ /"agent_servers"/ && line[i] ~ /\{[[:space:]]*$/) {
+                        done = 1
+                        nxt = ""
+                        for (j = i + 1; j <= NR; j++) {
+                            if (line[j] ~ /^[[:space:]]*$/ || line[j] ~ /^[[:space:]]*\/\//) continue
+                            nxt = line[j]; break
+                        }
+                        sep = (nxt ~ /^[[:space:]]*\}/) ? "" : ","
+                        printf "    \"%s\": {\n      \"command\": \"%s\",\n      \"args\": [\"%s\"]\n    }%s\n", name, cmd, agent, sep
+                    }
+                }
+                if (!done) exit 1
+            }' "${ACP_JSON}" > "${TMP_JSON}" || { rm -f "${TMP_JSON}"; echo "could not patch ${ACP_JSON}, add \"${NAME}\" by hand" >&2; return 1; }
+        mv -f "${TMP_JSON}" "${ACP_JSON}" || return 1
+        echo "added \"${NAME}\" to ${ACP_JSON}"
+    fi
+    return 0
+}
+
+# Remove the entry "<NAME>" (the 4 lines written by acp_json_register) from
+# ~/.jetbrains/acp.json; a trailing comma left on the previous entry is fixed.
+# usage: acp_json_unregister <name>
+acp_json_unregister() {
+    local NAME="$1" TMP_JSON
+    [ -s "${ACP_JSON}" ] || return 0
+    if ! grep -v '^[[:space:]]*//' "${ACP_JSON}" | grep -qF "\"${NAME}\""; then
+        echo "${ACP_JSON} has no \"${NAME}\", nothing to remove"
+        return 0
+    fi
+    TMP_JSON="$(mktemp "${ACP_JSON}.XXXXXX")" || return 1
+    awk -v key="\"${NAME}\": {" '
+        { line[NR] = $0 }
+        END {
+            s = 0; e = 0
+            for (i = 1; i <= NR; i++)
+                if (line[i] !~ /^[[:space:]]*\/\// && index(line[i], key)) { s = i; break }
+            if (!s) { for (i = 1; i <= NR; i++) print line[i]; exit }
+            for (j = s; j <= NR; j++)
+                if (line[j] ~ /^[[:space:]]*\},?[[:space:]]*$/) { e = j; break }
+            if (!e) exit 1
+            if (line[e] !~ /,[[:space:]]*$/) {
+                for (k = s - 1; k >= 1; k--) {
+                    if (line[k] ~ /^[[:space:]]*$/ || line[k] ~ /^[[:space:]]*\/\//) continue
+                    sub(/,[[:space:]]*$/, "", line[k]); break
+                }
+            }
+            for (i = 1; i <= NR; i++) if (i < s || i > e) print line[i]
+        }' "${ACP_JSON}" > "${TMP_JSON}" || { rm -f "${TMP_JSON}"; echo "could not patch ${ACP_JSON}, remove \"${NAME}\" by hand" >&2; return 1; }
+    mv -f "${TMP_JSON}" "${ACP_JSON}" || return 1
+    echo "removed \"${NAME}\" from ${ACP_JSON}"
+}
+
 # Set up a project (run by hand in a terminal, not by the IDE):
 #   acp.sh init [<agent>] [project-dir]      (agent: one of SUPPORTED_AGENTS, default claude; project-dir defaults to $PWD)
 # Links this script into the project as ./sbx-acp/acp.sh, ignores ./sbx-acp/ in ./.gitignore (created
 # if missing, even without a git repo) and
-# writes ./sbx-acp/readme.adoc, adds the entry to ~/.jetbrains/acp.json (skipped if already present). An existing real file ./sbx-acp/acp.sh is never overwritten.
+# writes ./sbx-acp/readme.adoc and the run configuration .idea/runConfigurations/acp_watch_<agent>.xml. An existing real file ./sbx-acp/acp.sh is never overwritten.
+# The acp.json entry is NOT added here, see watch.
 if [ "${1:-}" = "init" ]; then
     # Resolve symbolic links portably (readlink -f is missing on older macOS).
     REAL="$0"
@@ -85,74 +194,73 @@ if [ "${1:-}" = "init" ]; then
         done
     } > "${PROJECT}/sbx-acp/readme.adoc"
     echo "wrote ${PROJECT}/sbx-acp/readme.adoc"
-    # Register the agent in the JetBrains acp.json (JSON with // comments, so no jq):
-    # skipped if an entry with this name already exists; file and the sections
-    # default_mcp_settings / agent_servers are created if missing.
-    ACP_JSON="${HOME}/.jetbrains/acp.json"
-    ENTRY_CMD="${PROJECT}/sbx-acp/acp.sh"
-    mkdir -p "$(dirname "${ACP_JSON}")" || exit 1
-    if [ ! -s "${ACP_JSON}" ]; then
-        printf '{\n}\n' > "${ACP_JSON}" || exit 1
+    # Run configuration "acp watch <agent>" for Settings > Tools > Startup Tasks (see watch below).
+    if [ -d "${PROJECT}/.idea" ]; then
+        RUNCFG_DIR="${PROJECT}/.idea/runConfigurations"
+        RUNCFG="${RUNCFG_DIR}/acp_watch_${AGENT_NAME}.xml"
+        mkdir -p "${RUNCFG_DIR}" || exit 1
+        if [ -e "${RUNCFG}" ]; then
+            echo "${RUNCFG} already exists, skipped"
+        else
+            cat > "${RUNCFG}" <<XML
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="acp watch ${AGENT_NAME}" type="ShConfigurationType">
+    <option name="SCRIPT_TEXT" value="" />
+    <option name="INDEPENDENT_SCRIPT_PATH" value="true" />
+    <option name="SCRIPT_PATH" value="\$PROJECT_DIR\$/sbx-acp/acp.sh" />
+    <option name="SCRIPT_OPTIONS" value="watch ${AGENT_NAME}" />
+    <option name="INDEPENDENT_SCRIPT_WORKING_DIRECTORY" value="true" />
+    <option name="SCRIPT_WORKING_DIRECTORY" value="\$PROJECT_DIR\$" />
+    <option name="INDEPENDENT_INTERPRETER_PATH" value="true" />
+    <option name="INTERPRETER_PATH" value="/bin/bash" />
+    <option name="INTERPRETER_OPTIONS" value="" />
+    <option name="EXECUTE_IN_TERMINAL" value="false" />
+    <option name="EXECUTE_SCRIPT_FILE" value="true" />
+    <envs />
+    <method v="2" />
+  </configuration>
+</component>
+XML
+            echo "wrote ${RUNCFG}"
+        fi
     fi
-    # Add a missing top-level section right after the opening "{" of the file.
-    ensure_section() {
-        local key="$1" block="$2" tmp
-        grep -v '^[[:space:]]*//' "${ACP_JSON}" | grep -q "\"${key}\"" && return 0
-        tmp="$(mktemp "${ACP_JSON}.XXXXXX")" || return 1
-        awk -v block="${block}" '
-            { line[NR] = $0 }
-            END {
-                for (i = 1; i <= NR; i++) {
-                    print line[i]
-                    if (!done && line[i] ~ /^[[:space:]]*\{[[:space:]]*$/) {
-                        done = 1
-                        nxt = ""
-                        for (j = i + 1; j <= NR; j++) {
-                            if (line[j] ~ /^[[:space:]]*$/ || line[j] ~ /^[[:space:]]*\/\//) continue
-                            nxt = line[j]; break
-                        }
-                        print block ((nxt ~ /^[[:space:]]*\}/) ? "" : ",")
-                    }
-                }
-                if (!done) exit 1
-            }' "${ACP_JSON}" > "${tmp}" || { rm -f "${tmp}"; return 1; }
-        mv -f "${tmp}" "${ACP_JSON}" || return 1
-        echo "added \"${key}\" section to ${ACP_JSON}"
-    }
-    ensure_section agent_servers '  "agent_servers": {
-  }' || { echo "could not patch ${ACP_JSON}, fix it by hand" >&2; exit 1; }
-    ensure_section default_mcp_settings '  "default_mcp_settings": {
-    "use_custom_mcp": false,
-    "use_idea_mcp": false
-  }' || { echo "could not patch ${ACP_JSON}, fix it by hand" >&2; exit 1; }
-    if grep -v '^[[:space:]]*//' "${ACP_JSON}" | grep -qF "\"${NAME}\""; then
-        echo "${ACP_JSON} already has \"${NAME}\", skipped"
+    echo "Next: add run configuration 'acp watch ${AGENT_NAME}' in Settings > Tools > Startup Tasks"
+    exit 0
+fi
+
+# Register the ACP entry while the project is open (run by the IDE as Startup Task, see init):
+#   acp.sh watch <agent>
+# Adds the entry to ~/.jetbrains/acp.json (an existing entry is kept), then blocks. When the
+# project/IDE closes, the IDE terminates this process, the entry is removed again and the sandbox is stopped (sbx stop).
+# (After kill -9 or an IDE crash the entry stays; the next watch simply keeps it.)
+if [ "${1:-}" = "watch" ]; then
+    AGENT_NAME="${2:-claude}"
+    case " ${SUPPORTED_AGENTS} " in
+        *" ${AGENT_NAME} "*) ;;
+        *) echo "unsupported agent '${AGENT_NAME}' (${SUPPORTED_AGENTS// /, })" >&2; exit 1 ;;
+    esac
+    WATCH_DIR="$(cd "$(dirname "$0")" && pwd)"
+    if [ "$(basename "${WATCH_DIR}")" = "sbx-acp" ]; then
+        PROJECT="$(dirname "${WATCH_DIR}")"
     else
-        TMP_JSON="$(mktemp "${ACP_JSON}.XXXXXX")" || exit 1
-        # Insert the entry right after the line opening agent_servers; add a comma
-        # unless the next real line closes the object.
-        awk -v name="${NAME}" -v cmd="${ENTRY_CMD}" -v agent="${AGENT_NAME}" '
-            { line[NR] = $0 }
-            END {
-                done = 0
-                for (i = 1; i <= NR; i++) {
-                    print line[i]
-                    if (!done && line[i] ~ /"agent_servers"/ && line[i] ~ /\{[[:space:]]*$/) {
-                        done = 1
-                        nxt = ""
-                        for (j = i + 1; j <= NR; j++) {
-                            if (line[j] ~ /^[[:space:]]*$/ || line[j] ~ /^[[:space:]]*\/\//) continue
-                            nxt = line[j]; break
-                        }
-                        sep = (nxt ~ /^[[:space:]]*\}/) ? "" : ","
-                        printf "    \"%s\": {\n      \"command\": \"%s\",\n      \"args\": [\"%s\"]\n    }%s\n", name, cmd, agent, sep
-                    }
-                }
-                if (!done) exit 1
-            }' "${ACP_JSON}" > "${TMP_JSON}" || { rm -f "${TMP_JSON}"; echo "could not patch ${ACP_JSON}, add \"${NAME}\" by hand" >&2; exit 1; }
-        mv -f "${TMP_JSON}" "${ACP_JSON}" || exit 1
-        echo "added \"${NAME}\" to ${ACP_JSON}"
+        PROJECT="${WATCH_DIR}"
     fi
+    NAME="$(basename "${PROJECT}" | tr "_" " ")-${AGENT_NAME}"
+    acp_json_register "${NAME}" "${PROJECT}/sbx-acp/acp.sh" "${AGENT_NAME}" || exit 1
+    SANDBOX_NAME="$(basename "${PROJECT}" | tr '_ ' '-')-${AGENT_NAME}"
+    watch_cleanup() {
+        trap - EXIT
+        acp_json_unregister "${NAME}"
+        if command -v sbx > /dev/null 2>&1; then
+            echo "stopping sandbox ${SANDBOX_NAME}"
+            sbx stop "${SANDBOX_NAME}" < /dev/null || echo "could not stop sandbox ${SANDBOX_NAME}" >&2
+        fi
+    }
+    trap 'watch_cleanup; exit 0' TERM HUP INT
+    trap watch_cleanup EXIT
+    # sleep in background + wait, so the trap runs immediately on a signal.
+    sleep 2147483647 &
+    wait $!
     exit 0
 fi
 
