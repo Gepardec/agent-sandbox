@@ -203,6 +203,28 @@ exec 2>> "${LOGFILE}"
 WORKSPACE="${SCRIPT_DIR}"
 log INFO "workspace: ${WORKSPACE}"
 
+# sbx must be installed and logged in, otherwise abort. Version goes to the log.
+# (stdout is reserved for the ACP protocol, so errors only go to the log.)
+check_sbx() {
+    if ! command -v sbx > /dev/null 2>&1; then
+        log ERROR "sbx is not installed (not found in PATH), aborting"
+        exit 1
+    fi
+    local version
+    version="$(sbx version < /dev/null 2>&1)"
+    log INFO "sbx version: $(printf '%s' "${version}" | tr '\n' ' ')"
+    # `sbx diagnose --json` has an "authentication" check (status pass/fail). The exit
+    # code of diagnose is not usable: it is non-zero for any unrelated failed check.
+    local diag
+    diag="$(sbx diagnose --json --no-input < /dev/null 2>&1)"
+    if ! printf '%s\n' "${diag}" | grep -A2 '"id": "authentication"' | grep -q '"status": "pass"'; then
+        log ERROR "sbx is not logged in, run 'sbx login' in a terminal and restart the agent"
+        exit 1
+    fi
+    log INFO "sbx is logged in"
+}
+check_sbx
+
 AGENT="${1}"
 
 # Create the sandbox if it does not exist yet.
