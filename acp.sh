@@ -228,6 +228,8 @@ check_sbx
 AGENT="${1}"
 
 # Create the sandbox if it does not exist yet.
+# The MCP set is static (--static-mcp none): the agent cannot load MCP servers
+# itself, servers are only attached from outside via `sbx mcp load` (see add_intellij_mcp).
 # usage: ensure_sandbox <image> [extra sbx create args...]
 ensure_sandbox() {
     local image="$1"
@@ -237,7 +239,7 @@ ensure_sandbox() {
         return 0
     fi
     log INFO "sandbox ${SANDBOX} not found, creating it (image: ${image} $*)"
-    if ! sbx create --no-input --name "${SANDBOX}" "${image}" "$@" "${WORKSPACE}" >> "${LOGFILE}" 2>&1; then
+    if ! sbx create --no-input --static-mcp none --name "${SANDBOX}" "${image}" "$@" "${WORKSPACE}" >> "${LOGFILE}" 2>&1; then
         log ERROR "failed to create sandbox ${SANDBOX}"
         exit 1
     fi
