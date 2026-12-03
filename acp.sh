@@ -146,7 +146,7 @@ acp_json_unregister() {
 # Links this script into the project as ./sbx-acp/acp.sh, ignores ./sbx-acp/ in ./.gitignore (created
 # if missing, even without a git repo) and
 # writes ./sbx-acp/readme.adoc and the run configuration .idea/runConfigurations/acp_watch_<agent>.xml. An existing real file ./sbx-acp/acp.sh is never overwritten.
-# The acp.json entry is NOT added here, see watch.
+# Also adds the acp.json entry (see acp_json_register); watch re-adds it on each project open and removes it on close.
 if [ "${1:-}" = "init" ]; then
     # Resolve symbolic links portably (readlink -f is missing on older macOS).
     REAL="$0"
@@ -224,6 +224,7 @@ XML
             echo "wrote ${RUNCFG}"
         fi
     fi
+    acp_json_register "${NAME}" "${PROJECT}/sbx-acp/acp.sh" "${AGENT_NAME}" || exit 1
     echo "Next: add run configuration 'acp watch ${AGENT_NAME}' in Settings > Tools > Startup Tasks"
     exit 0
 fi
