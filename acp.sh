@@ -366,19 +366,23 @@ CLAUDE_DEFAULT_EFFORT="medium"
 # Kits (mixins), see kits/<name>/<name>.yaml:
 #   openspec - installs the OpenSpec CLI
 #   central  - installs the central CLI and allows its network hosts
+#   angular-mcp - installs the Angular CLI (`ng mcp` is the Angular MCP server)
 # Default: unpinned git references (follow the default branch of this repo).
 # If KIT_LOCAL is set, it is taken as the directory that contains the kit
-# directories (<KIT_LOCAL>/openspec, <KIT_LOCAL>/central), e.g. KIT_LOCAL=~/bin/kits.
+# directories (<KIT_LOCAL>/openspec, <KIT_LOCAL>/central, <KIT_LOCAL>/angular-mcp), e.g. KIT_LOCAL=~/bin/kits.
 KIT_GIT_BASE="git+https://github.com/Gepardec/agent-sandbox.git#dir=kits"
 if [ -n "${KIT_LOCAL:-}" ]; then
     OPENSPEC_KIT="${KIT_LOCAL%/}/openspec"
     CENTRAL_KIT="${KIT_LOCAL%/}/central"
+    ANGULAR_MCP_KIT="${KIT_LOCAL%/}/angular-mcp"
 else
     OPENSPEC_KIT="${KIT_GIT_BASE}/openspec"
     CENTRAL_KIT="${KIT_GIT_BASE}/central"
+    ANGULAR_MCP_KIT="${KIT_GIT_BASE}/angular-mcp"
 fi
 log INFO "openspec kit: ${OPENSPEC_KIT}"
 log INFO "central kit: ${CENTRAL_KIT}"
+log INFO "angular-mcp kit: ${ANGULAR_MCP_KIT}"
 
 # Keep Claude's session transcripts and memory (~/.claude/projects) outside the
 # sandbox: ./sbx-acp/claude-projects is part of the mounted workspace, so it survives
@@ -396,7 +400,7 @@ persist_claude_state() {
 
 # Claude Code: run claude-agent-acp in the sandbox (ACP over stdio).
 run_claude() {
-    ensure_sandbox sbx/claude:latest --kit sbx/claude-acp:latest --kit "${OPENSPEC_KIT}" --kit "${CENTRAL_KIT}"
+    ensure_sandbox sbx/claude:latest --kit sbx/claude-acp:latest --kit "${OPENSPEC_KIT}" --kit "${CENTRAL_KIT}" --kit "${ANGULAR_MCP_KIT}"
     persist_claude_state
     ensure_central
     add_intellij_mcp
@@ -409,7 +413,7 @@ run_claude() {
 
 # Junie: run junie in ACP mode in the sandbox (ACP over stdio).
 run_junie() {
-    ensure_sandbox sbx/junie:latest --kit "${OPENSPEC_KIT}" --kit "${CENTRAL_KIT}"
+    ensure_sandbox sbx/junie:latest --kit "${OPENSPEC_KIT}" --kit "${CENTRAL_KIT}" --kit "${ANGULAR_MCP_KIT}"
     ensure_central
     add_intellij_mcp
     log INFO "connecting: sbx exec -i ${SANDBOX} junie --acp=true"

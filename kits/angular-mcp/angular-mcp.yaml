@@ -1,0 +1,28 @@
+# syntax=docker/sandbox-kit:3
+# The Angular CLI (@angular/cli) with its MCP server as an overlay mixin.
+#
+# Installs `ng`, npm and npx. The MCP server is started by the agent as a stdio server:
+#   command: npx   args: ["-y", "@angular/cli", "mcp"]
+# Read-only tools only by default (docs search, best practices, project info);
+# see `ng mcp --help` for --read-only / --local-only / --experimental-tool.
+schemaVersion: "3"
+displayName: Angular MCP
+description: Installs the Angular CLI so sandbox agents can run the Angular MCP server.
+sourceUrl: https://angular.dev/ai/mcp
+
+kind: mixin
+
+# Pinned in angular-mcp.dockerfile (ANGULAR_CLI_VERSION); the build fails if the
+# installed version differs. Bump both together.
+provides: ["angular-cli@22.3.0"]
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      # Runtime only: `npx -y @angular/cli mcp` fetches the package from the npm
+      # registry. Not allowed (add here if wanted): the `search_documentation`
+      # tool needs l1xwt2uj7f-dsn.algolia.net and angular.dev.
+      runtime:
+        allow:
+          - registry.npmjs.org
+# Note: needs node ^22.22.3 or ^24.15 in the composed base (the claude base ships node).
