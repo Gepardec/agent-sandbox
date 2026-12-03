@@ -190,6 +190,9 @@ if [ "${1:-}" = "init" ]; then
             printf '=== JetBrains Air login\n[source,shell]\n----\n'
             printf "sbx exec -it '%s' bash -lc 'export PATH=\"\$HOME/.local/bin:\$PATH\"; central login && central add %s && central status'\n" "${RS}" "${README_AGENT}"
             printf -- '----\n\n'
+            printf '=== OpenSpec init\n[source,shell]\n----\n'
+            printf "sbx exec -it '%s' bash -lc 'export PATH=\"\$HOME/.local/bin:\$PATH\"; openspec init'\n" "${RS}"
+            printf -- '----\n\n'
             printf '=== Delete sandbox\n[source,shell]\n----\nsbx rm -f "%s"\n----\n\n' "${RS}"
         done
     } > "${PROJECT}/sbx-acp/readme.adoc"
