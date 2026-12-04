@@ -1,0 +1,44 @@
+# syntax=docker/sandbox-kit:3
+# Quarkus Agent MCP (https://github.com/quarkusio/quarkus-agent-mcp) as an overlay mixin.
+#
+# Installs Java 25 (JDK), Maven and the MCP server uber-jar. The agent starts the
+# MCP server as a stdio server:
+#   command: quarkus-agent-mcp      (no args)
+# Documentation search (`quarkus_searchDocs`) starts a pre-indexed container via
+# Docker/Podman on first use; without a container runtime point the server at a
+# running pgvector via AGENT_MCP_DOC_SEARCH_PG_HOST (see the upstream README).
+schemaVersion: "3"
+displayName: Quarkus Agent MCP
+description: Installs Java 25, Maven and the Quarkus Agent MCP server so sandbox agents can create and run Quarkus apps.
+sourceUrl: https://github.com/quarkusio/quarkus-agent-mcp
+
+kind: mixin
+
+# One value drives the install (buildArg QUARKUS_AGENT_MCP_VERSION in the dockerfile), the provide,
+# the published version and the tag. The jar is verified against the SHA256 in the
+# dockerfile, which must be updated together with the version.
+version: "${{ kit.args.version }}"
+
+args:
+  version:
+    default: "1.2.16"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: Quarkus Agent MCP release to install (QUARKUS_AGENT_MCP_SHA256 in quarkus-agent-mcp.dockerfile must match)
+    buildArg: QUARKUS_AGENT_MCP_VERSION
+
+provides: ["quarkus-agent-mcp@${{ kit.args.version }}"]
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      # Download happens at build time. At runtime the server and Quarkus dev mode
+      # fetch Maven artifacts, the platform/stream metadata, and the doc-search image.
+      runtime:
+        allow:
+          - repo.maven.apache.org
+          - repo1.maven.org
+          - code.quarkus.io
+          - registry.quarkus.io
+          - quarkus.io
+          - ghcr.io
+          - pkg-containers.githubusercontent.com

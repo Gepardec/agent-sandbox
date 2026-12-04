@@ -95,6 +95,18 @@ acp_json_unregister() {
     echo "removed \"${NAME}\" from ${ACP_JSON}"
 }
 
+# Write one readme section with a command that merges an MCP server entry into <project>/.mcp.json.
+# The readme lives in <project>/sbx-acp/, the .mcp.json one folder up, so the path is absolute
+# and the command works from any directory.
+# usage: readme_mcp_entry <project dir> <title> <server name> <entry json>
+readme_mcp_entry() {
+    printf '=== %s\n[source,shell]\n----\n' "$2"
+    printf "M='%s/.mcp.json'\n" "$1"
+    printf "[ -f \"\$M\" ] || echo '{}' > \"\$M\"\n"
+    printf "jq '.mcpServers[\"%s\"] = %s' \"\$M\" > \"\$M.tmp\" && mv \"\$M.tmp\" \"\$M\"\n" "$3" "$4"
+    printf -- '----\n\n'
+}
+
 # Set up the current directory as a project (run by hand in a terminal, not by the IDE):
 #   ./sbx-acp/acp.sh init [<agent>]      (agent: one of SUPPORTED_AGENTS, default claude)
 # Run it from the project root (see self-install).
@@ -118,6 +130,14 @@ if [ "${1:-}" = "init" ]; then
     PROJECT_SLUG="$(basename "${PROJECT}" | tr '_ ' '--')"
     {
         printf '= Sandbox cheat sheet: %s\n\n' "${PROJECT_SLUG}"
+        # The Angular and Quarkus MCP servers run inside the sandbox (stdio, installed by the kits);
+        # the agent finds them via .mcp.json in the project root. One section per server, each merges
+        # its entry into .mcp.json (created if missing) and leaves other entries alone.
+        # The IntelliJ MCP server is attached from outside by acp.sh and is not listed.
+        printf '== MCP servers inside the sandbox (.mcp.json)\n\n'
+        printf 'One entry per server, runnable from any directory. Each command adds or replaces only its own entry in the `.mcp.json` of the project (one folder above `sbx-acp/`, needs `jq`). The IntelliJ MCP server is attached from outside by `acp.sh`.\n\n'
+        readme_mcp_entry "${PROJECT}" "Angular MCP" "angular-cli" '{"type":"stdio","command":"npx","args":["-y","@angular/cli","mcp"]}'
+        readme_mcp_entry "${PROJECT}" "Quarkus MCP" "quarkus-agent" '{"type":"stdio","command":"quarkus-agent-mcp","args":[]}'
         for README_AGENT in ${SUPPORTED_AGENTS}; do
             RS="$(sandbox_name "${PROJECT}" "${README_AGENT}")"
             printf '== %s\n\n' "${README_AGENT}"
@@ -302,20 +322,23 @@ CLAUDE_DEFAULT_EFFORT="medium"
 #   angular-mcp - installs the Angular CLI (`ng mcp` is the Angular MCP server)
 # Default: unpinned git references (follow the default branch of this repo).
 # If KIT_LOCAL is set, it is taken as the directory that contains the kit
-# directories (<KIT_LOCAL>/openspec, <KIT_LOCAL>/central, <KIT_LOCAL>/angular-mcp), e.g. KIT_LOCAL=~/bin/kits.
+# directories (<KIT_LOCAL>/openspec, <KIT_LOCAL>/central, <KIT_LOCAL>/angular-mcp, <KIT_LOCAL>/quarkus-agent-mcp), e.g. KIT_LOCAL=~/bin/kits.
 KIT_GIT_BASE="git+https://github.com/Gepardec/agent-sandbox.git#dir=kits"
 if [ -n "${KIT_LOCAL:-}" ]; then
     OPENSPEC_KIT="${KIT_LOCAL%/}/openspec"
     CENTRAL_KIT="${KIT_LOCAL%/}/central"
     ANGULAR_MCP_KIT="${KIT_LOCAL%/}/angular-mcp"
+    QUARKUS_AGENT_MCP_KIT="${KIT_LOCAL%/}/quarkus-agent-mcp"
 else
     OPENSPEC_KIT="${KIT_GIT_BASE}/openspec"
     CENTRAL_KIT="${KIT_GIT_BASE}/central"
     ANGULAR_MCP_KIT="${KIT_GIT_BASE}/angular-mcp"
+    QUARKUS_AGENT_MCP_KIT="${KIT_GIT_BASE}/quarkus-agent-mcp"
 fi
 log INFO "openspec kit: ${OPENSPEC_KIT}"
 log INFO "central kit: ${CENTRAL_KIT}"
 log INFO "angular-mcp kit: ${ANGULAR_MCP_KIT}"
+log INFO "quarkus-agent-mcp kit: ${QUARKUS_AGENT_MCP_KIT}"
 
 # Keep an agent's state (session transcripts, memory, ...) outside the sandbox:
 # ./sbx-acp/<name> is part of the mounted workspace, so it survives `sbx rm`. The given
@@ -336,7 +359,7 @@ persist_state() {
 
 # Claude Code: run claude-agent-acp in the sandbox (ACP over stdio).
 run_claude() {
-    ensure_sandbox sbx/claude:latest --kit sbx/claude-acp:latest --kit "${OPENSPEC_KIT}" --kit "${CENTRAL_KIT}" --kit "${ANGULAR_MCP_KIT}"
+    ensure_sandbox sbx/claude:latest --kit sbx/claude-acp:latest --kit "${OPENSPEC_KIT}" --kit "${CENTRAL_KIT}" --kit "${ANGULAR_MCP_KIT}" --kit "${QUARKUS_AGENT_MCP_KIT}"
     persist_state claude-projects "~/.claude/projects"
     ensure_central
     add_intellij_mcp

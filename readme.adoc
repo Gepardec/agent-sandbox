@@ -8,7 +8,7 @@ Tooling that runs coding agents (currently Claude Code) inside Docker `sbx` sand
 * `acp.sh` is the whole program: a single Bash file that starts the agent in an isolated sandbox and acts as the ACP bridge for the IDE.
 * `kits/` contains the `sbx` kit definitions (mixins with `<name>.yaml` and `<name>.dockerfile`) that are installed into the sandbox.
 * The sandbox mounts the project folder as its workspace. Logs and agent state live in `sbx-acp/`.
-* The IDE's MCP endpoint (`http://127.0.0.1:64342/stream`) is attached to the agent from the outside. The agent itself cannot load MCP servers from sbx.
+* MCP servers come in two kinds, see <<mcp>>: the IDE's server is attached from the outside, the Angular and Quarkus servers run inside the sandbox.
 
 == Prerequisites
 
@@ -45,6 +45,40 @@ sbx-acp/acp.sh self-install                 # update acp.sh (ACP_REF selects the
 sbx-acp/acp.sh watch <agent>                # register the agent in acp.json, stop it on exit
 sbx-acp/acp.sh claude                       # ACP bridge, started by the IDE -> entry in ~/.jetbrains/acp.json
 ----
+
+[[mcp]]
+== MCP servers
+
+[cols="1,2,3"]
+|===
+|Server |Runs |How the agent gets it
+
+|IntelliJ
+|outside the sandbox, in the IDE (`http://127.0.0.1:64342/stream`)
+|`acp.sh` attaches it with `sbx mcp add` and `sbx mcp load`. The sandbox is created with `--static-mcp none`, so the agent cannot load sbx MCP servers itself.
+
+|Angular (`ng mcp`)
+|inside the sandbox, as a stdio process started by the agent
+|The `angular-mcp` kit only installs Node, npm and the Angular CLI.
+
+|Quarkus (`quarkus-agent-mcp`)
+|inside the sandbox, as a stdio process started by the agent
+|The `quarkus-agent-mcp` kit only installs Java 25, Maven and the MCP server. Documentation search starts a container, so it needs the sandbox's Docker.
+|===
+
+The kits do not register the inside servers. They are configured like any stdio MCP server in the project's `.mcp.json` (the project folder is the sandbox workspace; `/.mcp.json` is in `.gitignore`):
+
+[source,json]
+----
+{
+  "mcpServers": {
+    "angular-cli": { "type": "stdio", "command": "npx", "args": ["-y", "@angular/cli", "mcp"] },
+    "quarkus-agent": { "type": "stdio", "command": "quarkus-agent-mcp", "args": [] }
+  }
+}
+----
+
+Do not use `sbx mcp add` for these two: that command runs a server outside the sandbox.
 
 == Debugging and maintenance
 
