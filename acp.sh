@@ -1,10 +1,16 @@
 #!/bin/bash
 # IMPORTANT: this script must live in the folder that the sandbox should mount.
 # A symbolic link to the script is sufficient.
-# The sandbox name is "<name of the project folder containing sbx-acp/acp.sh>-<agent>", with '_' and ' ' replaced by '-'.
+# The sandbox name (also the acp.json entry name) is "<name of the project folder containing sbx-acp/acp.sh>-<agent>", with '_' and ' ' replaced by '-'.
 
 # Agents this script can run (space separated); used by init, the readme and the dispatch below.
 SUPPORTED_AGENTS="claude junie"
+
+# Sandbox name, also used as the acp.json entry name: "<project folder>-<agent>" with '_' and ' ' replaced by '-'.
+# usage: sandbox_name <project-dir> <agent>
+sandbox_name() {
+    printf '%s-%s' "$(basename "$1" | tr '_ ' '--')" "$2"
+}
 
 # Download/update this script from GitHub into ./sbx-acp/ of a project (run by hand, not by the IDE):
 #   cd /path/to/your/project && curl -fsSL https://raw.githubusercontent.com/Gepardec/agent-sandbox/main/acp.sh | bash -s self-install
@@ -178,13 +184,13 @@ if [ "${1:-}" = "init" ]; then
         printf '/sbx-acp/\n' >> "${PROJECT}/.gitignore"
         echo "added /sbx-acp/ to ${PROJECT}/.gitignore (created if missing)"
     fi
-    NAME="$(basename "${PROJECT}" | tr "_" " ")-${AGENT_NAME}"
+    NAME="$(sandbox_name "${PROJECT}" "${AGENT_NAME}")"
     # Cheat sheet with hard-coded sandbox names (<project folder>-<agent>) for all agent variants.
-    PROJECT_SLUG="$(basename "${PROJECT}" | tr '_ ' '-')"
+    PROJECT_SLUG="$(basename "${PROJECT}" | tr '_ ' '--')"
     {
         printf '= Sandbox cheat sheet: %s\n\n' "${PROJECT_SLUG}"
         for README_AGENT in ${SUPPORTED_AGENTS}; do
-            RS="${PROJECT_SLUG}-${README_AGENT}"
+            RS="$(sandbox_name "${PROJECT}" "${README_AGENT}")"
             printf '== %s\n\n' "${README_AGENT}"
             printf '=== Bash in sandbox\n[source,shell]\n----\nsbx exec -it "%s" bash\n----\n\n' "${RS}"
             printf '=== JetBrains Air login\n[source,shell]\n----\n'
@@ -198,14 +204,13 @@ if [ "${1:-}" = "init" ]; then
     } > "${PROJECT}/sbx-acp/readme.adoc"
     echo "wrote ${PROJECT}/sbx-acp/readme.adoc"
     # Run configuration "acp watch <agent>" for Settings > Tools > Startup Tasks (see watch below).
-    if [ -d "${PROJECT}/.idea" ]; then
-        RUNCFG_DIR="${PROJECT}/.idea/runConfigurations"
-        RUNCFG="${RUNCFG_DIR}/acp_watch_${AGENT_NAME}.xml"
-        mkdir -p "${RUNCFG_DIR}" || exit 1
-        if [ -e "${RUNCFG}" ]; then
-            echo "${RUNCFG} already exists, skipped"
-        else
-            cat > "${RUNCFG}" <<XML
+    RUNCFG_DIR="${PROJECT}/.idea/runConfigurations"
+    RUNCFG="${RUNCFG_DIR}/acp_watch_${AGENT_NAME}.xml"
+    mkdir -p "${RUNCFG_DIR}" || exit 1
+    if [ -e "${RUNCFG}" ]; then
+        echo "${RUNCFG} already exists, skipped"
+    else
+        cat > "${RUNCFG}" <<XML
 <component name="ProjectRunConfigurationManager">
   <configuration default="false" name="acp watch ${AGENT_NAME}" type="ShConfigurationType">
     <option name="SCRIPT_TEXT" value="" />
@@ -224,8 +229,7 @@ if [ "${1:-}" = "init" ]; then
   </configuration>
 </component>
 XML
-            echo "wrote ${RUNCFG}"
-        fi
+        echo "wrote ${RUNCFG}"
     fi
     acp_json_register "${NAME}" "${PROJECT}/sbx-acp/acp.sh" "${AGENT_NAME}" || exit 1
     echo "Next: add run configuration 'acp watch ${AGENT_NAME}' in Settings > Tools > Startup Tasks"
@@ -249,9 +253,9 @@ if [ "${1:-}" = "watch" ]; then
     else
         PROJECT="${WATCH_DIR}"
     fi
-    NAME="$(basename "${PROJECT}" | tr "_" " ")-${AGENT_NAME}"
+    NAME="$(sandbox_name "${PROJECT}" "${AGENT_NAME}")"
     acp_json_register "${NAME}" "${PROJECT}/sbx-acp/acp.sh" "${AGENT_NAME}" || exit 1
-    SANDBOX_NAME="$(basename "${PROJECT}" | tr '_ ' '-')-${AGENT_NAME}"
+    SANDBOX_NAME="${NAME}"
     watch_cleanup() {
         trap - EXIT
         acp_json_unregister "${NAME}"
@@ -288,7 +292,7 @@ log() {
     printf '%s [%s] [pid %s] %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "${level}" "$$" "$*" >> "${LOGFILE}"
 }
 
-SANDBOX="$(basename "${SCRIPT_DIR}" | tr '_ ' '-')-${1}"
+SANDBOX="$(sandbox_name "${SCRIPT_DIR}" "${1}")"
 # Optional second arg "no-central-login": install central, but do not log in.
 CENTRAL_LOGIN=1
 if [ "${2:-}" = "no-central-login" ]; then
