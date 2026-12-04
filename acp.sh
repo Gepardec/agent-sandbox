@@ -41,109 +41,56 @@ fi
 
 ACP_JSON="${HOME}/.jetbrains/acp.json"
 
-# Add the entry "<NAME>" to ~/.jetbrains/acp.json (skipped if already present).
-# usage: acp_json_register <name> <command> <agent>
-acp_json_register() {
-    local NAME="$1" ENTRY_CMD="$2" AGENT_NAME="$3" TMP_JSON
-    # Register the agent in the JetBrains acp.json (JSON with // comments, so no jq):
-    # skipped if an entry with this name already exists; file and the sections
-    # default_mcp_settings / agent_servers are created if missing.
-    mkdir -p "$(dirname "${ACP_JSON}")" || return 1
-    if [ ! -s "${ACP_JSON}" ]; then
-        printf '{\n}\n' > "${ACP_JSON}" || return 1
+# Run jq on ${ACP_JSON} with the given filter/args and replace the file with the result.
+# usage: acp_json_edit <jq args...>
+acp_json_edit() {
+    local tmp
+    tmp="$(mktemp "${ACP_JSON}.XXXXXX")" || return 1
+    if ! jq "$@" "${ACP_JSON}" > "${tmp}"; then
+        rm -f "${tmp}"
+        return 1
     fi
-    # Add a missing top-level section right after the opening "{" of the file.
-    ensure_section() {
-        local key="$1" block="$2" tmp
-        grep -v '^[[:space:]]*//' "${ACP_JSON}" | grep -q "\"${key}\"" && return 0
-        tmp="$(mktemp "${ACP_JSON}.XXXXXX")" || return 1
-        awk -v block="${block}" '
-            { line[NR] = $0 }
-            END {
-                for (i = 1; i <= NR; i++) {
-                    print line[i]
-                    if (!done && line[i] ~ /^[[:space:]]*\{[[:space:]]*$/) {
-                        done = 1
-                        nxt = ""
-                        for (j = i + 1; j <= NR; j++) {
-                            if (line[j] ~ /^[[:space:]]*$/ || line[j] ~ /^[[:space:]]*\/\//) continue
-                            nxt = line[j]; break
-                        }
-                        print block ((nxt ~ /^[[:space:]]*\}/) ? "" : ",")
-                    }
-                }
-                if (!done) exit 1
-            }' "${ACP_JSON}" > "${tmp}" || { rm -f "${tmp}"; return 1; }
-        mv -f "${tmp}" "${ACP_JSON}" || return 1
-        echo "added \"${key}\" section to ${ACP_JSON}"
-    }
-    ensure_section agent_servers '  "agent_servers": {
-  }' || { echo "could not patch ${ACP_JSON}, fix it by hand" >&2; return 1; }
-    ensure_section default_mcp_settings '  "default_mcp_settings": {
-    "use_custom_mcp": false,
-    "use_idea_mcp": false
-  }' || { echo "could not patch ${ACP_JSON}, fix it by hand" >&2; return 1; }
-    if grep -v '^[[:space:]]*//' "${ACP_JSON}" | grep -qF "\"${NAME}\""; then
-        echo "${ACP_JSON} already has \"${NAME}\", skipped"
-    else
-        TMP_JSON="$(mktemp "${ACP_JSON}.XXXXXX")" || return 1
-        # Insert the entry right after the line opening agent_servers; add a comma
-        # unless the next real line closes the object.
-        awk -v name="${NAME}" -v cmd="${ENTRY_CMD}" -v agent="${AGENT_NAME}" '
-            { line[NR] = $0 }
-            END {
-                done = 0
-                for (i = 1; i <= NR; i++) {
-                    print line[i]
-                    if (!done && line[i] ~ /"agent_servers"/ && line[i] ~ /\{[[:space:]]*$/) {
-                        done = 1
-                        nxt = ""
-                        for (j = i + 1; j <= NR; j++) {
-                            if (line[j] ~ /^[[:space:]]*$/ || line[j] ~ /^[[:space:]]*\/\//) continue
-                            nxt = line[j]; break
-                        }
-                        sep = (nxt ~ /^[[:space:]]*\}/) ? "" : ","
-                        printf "    \"%s\": {\n      \"command\": \"%s\",\n      \"args\": [\"%s\"]\n    }%s\n", name, cmd, agent, sep
-                    }
-                }
-                if (!done) exit 1
-            }' "${ACP_JSON}" > "${TMP_JSON}" || { rm -f "${TMP_JSON}"; echo "could not patch ${ACP_JSON}, add \"${NAME}\" by hand" >&2; return 1; }
-        mv -f "${TMP_JSON}" "${ACP_JSON}" || return 1
-        echo "added \"${NAME}\" to ${ACP_JSON}"
-    fi
-    return 0
+    mv -f "${tmp}" "${ACP_JSON}"
 }
 
-# Remove the entry "<NAME>" (the 4 lines written by acp_json_register) from
-# ~/.jetbrains/acp.json; a trailing comma left on the previous entry is fixed.
+# Add the entry "<NAME>" to ~/.jetbrains/acp.json (skipped if already present).
+# The file and the sections default_mcp_settings / agent_servers are created if missing.
+# Needs jq and a plain JSON file (no comments).
+# usage: acp_json_register <name> <command> <agent>
+acp_json_register() {
+    local NAME="$1" ENTRY_CMD="$2" AGENT_NAME="$3"
+    if ! command -v jq > /dev/null 2>&1; then
+        echo "jq is required to edit ${ACP_JSON}, please install it" >&2
+        return 1
+    fi
+    mkdir -p "$(dirname "${ACP_JSON}")" || return 1
+    if [ ! -s "${ACP_JSON}" ]; then
+        printf '{}\n' > "${ACP_JSON}" || return 1
+    fi
+    if jq -e --arg name "${NAME}" '.agent_servers[$name] != null' "${ACP_JSON}" > /dev/null 2>&1; then
+        echo "${ACP_JSON} already has \"${NAME}\", skipped"
+        return 0
+    fi
+    acp_json_edit --arg name "${NAME}" --arg cmd "${ENTRY_CMD}" --arg agent "${AGENT_NAME}" '
+        .default_mcp_settings //= {use_custom_mcp: false, use_idea_mcp: false}
+        | .agent_servers //= {}
+        | .agent_servers[$name] = {command: $cmd, args: [$agent]}' \
+        || { echo "could not patch ${ACP_JSON} (invalid JSON?), add \"${NAME}\" by hand" >&2; return 1; }
+    echo "added \"${NAME}\" to ${ACP_JSON}"
+}
+
+# Remove the entry "<NAME>" from ~/.jetbrains/acp.json.
 # usage: acp_json_unregister <name>
 acp_json_unregister() {
-    local NAME="$1" TMP_JSON
+    local NAME="$1"
     [ -s "${ACP_JSON}" ] || return 0
-    if ! grep -v '^[[:space:]]*//' "${ACP_JSON}" | grep -qF "\"${NAME}\""; then
+    command -v jq > /dev/null 2>&1 || { echo "jq is required to edit ${ACP_JSON}, remove \"${NAME}\" by hand" >&2; return 1; }
+    if ! jq -e --arg name "${NAME}" '.agent_servers[$name] != null' "${ACP_JSON}" > /dev/null 2>&1; then
         echo "${ACP_JSON} has no \"${NAME}\", nothing to remove"
         return 0
     fi
-    TMP_JSON="$(mktemp "${ACP_JSON}.XXXXXX")" || return 1
-    awk -v key="\"${NAME}\": {" '
-        { line[NR] = $0 }
-        END {
-            s = 0; e = 0
-            for (i = 1; i <= NR; i++)
-                if (line[i] !~ /^[[:space:]]*\/\// && index(line[i], key)) { s = i; break }
-            if (!s) { for (i = 1; i <= NR; i++) print line[i]; exit }
-            for (j = s; j <= NR; j++)
-                if (line[j] ~ /^[[:space:]]*\},?[[:space:]]*$/) { e = j; break }
-            if (!e) exit 1
-            if (line[e] !~ /,[[:space:]]*$/) {
-                for (k = s - 1; k >= 1; k--) {
-                    if (line[k] ~ /^[[:space:]]*$/ || line[k] ~ /^[[:space:]]*\/\//) continue
-                    sub(/,[[:space:]]*$/, "", line[k]); break
-                }
-            }
-            for (i = 1; i <= NR; i++) if (i < s || i > e) print line[i]
-        }' "${ACP_JSON}" > "${TMP_JSON}" || { rm -f "${TMP_JSON}"; echo "could not patch ${ACP_JSON}, remove \"${NAME}\" by hand" >&2; return 1; }
-    mv -f "${TMP_JSON}" "${ACP_JSON}" || return 1
+    acp_json_edit --arg name "${NAME}" 'del(.agent_servers[$name])' \
+        || { echo "could not patch ${ACP_JSON}, remove \"${NAME}\" by hand" >&2; return 1; }
     echo "removed \"${NAME}\" from ${ACP_JSON}"
 }
 
