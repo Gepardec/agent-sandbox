@@ -340,6 +340,7 @@ run_claude() {
     persist_state claude-projects "~/.claude/projects"
     ensure_central
     add_intellij_mcp
+    log_ready_banner "claude-agent-acp" "${CLAUDE_DEFAULT_MODEL}" "${CLAUDE_DEFAULT_EFFORT}"
     log INFO "connecting: sbx exec -i ${SANDBOX} claude-agent-acp (model ${CLAUDE_DEFAULT_MODEL}, effort ${CLAUDE_DEFAULT_EFFORT})"
     exec sbx exec -i "${SANDBOX}" env \
         ANTHROPIC_MODEL="${CLAUDE_DEFAULT_MODEL}" \
@@ -396,6 +397,27 @@ log_login_banner() {
 ##   Then restart the agent in the IDE.                                       ##
 ##                                                                            ##
 ################################################################################
+EOF
+}
+
+# Write a friendly "ready" message to the log once the sandbox is set up and the
+# ACP agent is about to be started.
+# usage: log_ready_banner <acp command> <model> <effort>
+log_ready_banner() {
+    local line
+    while IFS= read -r line; do
+        log INFO "${line}"
+    done <<EOF
+================================================================================
+  ✔ READY: agent '${AGENT}' is up and connecting to the IDE
+--------------------------------------------------------------------------------
+  sandbox    ${SANDBOX}
+  workspace  ${WORKSPACE}
+  command    $1
+  model      $2 (effort: $3)
+  mcp        ${INTELLIJ_MCP_NAME} (${INTELLIJ_MCP_URL})
+  log        ${LOGFILE}
+================================================================================
 EOF
 }
 
