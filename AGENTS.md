@@ -38,23 +38,7 @@ tail -f sbx-acp/logs/acp.log                    # debug the bridge
 
 ## Kits (`kits/<name>/`)
 
-Each kit is an `sbx` v3 **mixin** overlay: `<name>.yaml` (manifest) and `<name>.dockerfile`. They are attached by `acp.sh` with `--kit`. By default they come from `git+https://github.com/Gepardec/agent-sandbox.git#dir=kits/<name>`, which is unpinned, so **kit changes only take effect after they are pushed**. Set `KIT_LOCAL` to test local changes.
+`sbx` v3 mixins (`<name>.yaml` + `<name>.dockerfile`). For authoring and checking them, use the `docker-sandboxes-kits` skill.
 
-- `openspec`: the OpenSpec CLI.
-- `central`: the JetBrains Central CLI, SHA256-checked per arch. It also allows the network hosts that `central login/add/status` need.
-- `angular-mcp`: the Angular CLI plus npm/npx. The MCP server runs as `npx -y @angular/cli mcp`.
-
-Conventions:
-
-- Tools are installed at **build time** into `/out/usr/local` in a multi-stage Dockerfile that ends in `FROM scratch`. Nothing is downloaded when a sandbox is created.
-- The version is pinned in the Dockerfile (`ARG *_VERSION`) **and** in the YAML (`provides:`). The build fails on a mismatch, so bump both together. For `central`, also update both per-arch SHA256 values.
-- The kit must be schema v3. `sbx` refuses to mix v3 kits (`claude`, `claude-acp`) with v1/v2 kits in one sandbox.
-- Network access goes in the YAML under `capabilities` (`network-policy@1`). Keep it minimal.
-- The node-based kits need node >= 22 in the composed base image, and the claude base ships it.
-
-## Other files
-
-- `presentation/`: an Asciidoc/Node slide deck (`package.json`, `README.adoc`). It is unrelated to the runtime and its `node_modules` is gitignored.
-- `.mcp.json`: Angular CLI MCP server config for local use.
-- `TODO.txt`: the author's notes, in German.
-- `.agents/skills` and `.claude/skills`: OpenSpec skills. They are untracked.
+- `acp.sh` pulls them from `git+https://github.com/Gepardec/agent-sandbox.git#dir=kits/<name>` (unpinned), so **changes only take effect after they are pushed**. Set `KIT_LOCAL` to test local changes. An existing sandbox keeps its old kits, so run `sbx rm` to recreate it.
+- Each version is pinned in the Dockerfile and in the YAML `provides:`, so bump both. `central` also has per-arch SHA256 values.
