@@ -12,9 +12,19 @@ sourceUrl: https://angular.dev/ai/mcp
 
 kind: mixin
 
-# Pinned in angular-mcp.dockerfile (ANGULAR_CLI_VERSION); the build fails if the
-# installed version differs. Bump both together.
-provides: ["angular-cli@22.3.0"]
+# One value drives the install (buildArg ANGULAR_CLI_VERSION in angular-mcp.dockerfile), the provide,
+# the published version and the tag. The build fails if the installed tool
+# reports a different version.
+version: "${{ kit.args.version }}"
+
+args:
+  version:
+    default: "22.3.0"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: Angular CLI release to install
+    buildArg: ANGULAR_CLI_VERSION
+
+provides: ["angular-cli@${{ kit.args.version }}"]
 
 capabilities:
   - type: com.docker.sandbox/network-policy@1

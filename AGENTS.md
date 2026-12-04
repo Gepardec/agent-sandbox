@@ -41,4 +41,4 @@ tail -f sbx-acp/logs/acp.log                    # debug the bridge
 `sbx` v3 mixins (`<name>.yaml` + `<name>.dockerfile`). For authoring and checking them, use the `docker-sandboxes-kits` skill.
 
 - `acp.sh` pulls them from `git+https://github.com/Gepardec/agent-sandbox.git#dir=kits/<name>` (unpinned), so **changes only take effect after they are pushed**. Set `KIT_LOCAL` to test local changes. An existing sandbox keeps its old kits, so run `sbx rm` to recreate it.
-- Each version is pinned in the Dockerfile and in the YAML `provides:`, so bump both. `central` also has per-arch SHA256 values.
+- Each version is set once, in the YAML `args.version` default. It feeds the Dockerfile through `buildArg`, `provides:` and the top-level `version:`, so bump the YAML only (the Dockerfile `ARG` default is just a fallback for plain `docker build`). `central` also has per-arch SHA256 values in the Dockerfile that must be updated with it.

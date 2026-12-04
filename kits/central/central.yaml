@@ -10,9 +10,19 @@ sourceUrl: https://central-cli.labs.jb.gg
 
 kind: mixin
 
-# Pinned in central.dockerfile (CENTRAL_VERSION + per-arch SHA256); the build
-# fails if `central --version` differs. Bump all of them together.
-provides: ["central@2.9.0"]
+# One value drives the install (buildArg CENTRAL_VERSION in central.dockerfile), the provide,
+# the published version and the tag. The build fails if the installed tool
+# reports a different version.
+version: "${{ kit.args.version }}"
+
+args:
+  version:
+    default: "2.9.0"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: Central CLI release to install (the per-arch SHA256 values in central.dockerfile must match)
+    buildArg: CENTRAL_VERSION
+
+provides: ["central@${{ kit.args.version }}"]
 
 capabilities:
   - type: com.docker.sandbox/network-policy@1
