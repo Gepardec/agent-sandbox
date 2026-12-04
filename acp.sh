@@ -336,24 +336,27 @@ log INFO "openspec kit: ${OPENSPEC_KIT}"
 log INFO "central kit: ${CENTRAL_KIT}"
 log INFO "angular-mcp kit: ${ANGULAR_MCP_KIT}"
 
-# Keep Claude's session transcripts and memory (~/.claude/projects) outside the
-# sandbox: ./sbx-acp/claude-projects is part of the mounted workspace, so it survives
-# `sbx rm`. ~/.claude/projects in the sandbox becomes a symlink to it. An existing
-# directory is copied over first. Only projects/ is moved; auth and kit config stay.
-persist_claude_state() {
-    local target="${ACP_DIR}/claude-projects"
+# Keep an agent's state (session transcripts, memory, ...) outside the sandbox:
+# ./sbx-acp/<name> is part of the mounted workspace, so it survives `sbx rm`. The given
+# path in the sandbox becomes a symlink to it. An existing directory is copied over
+# first. Only that one path is moved; auth and kit config stay.
+# usage: persist_state <name> <path in the sandbox, e.g. ~/.claude/projects>
+persist_state() {
+    local name="$1" path="$2"
+    local target="${ACP_DIR}/${name}"
     mkdir -p "${target}"
-    if sbx_run "if [ -L ~/.claude/projects ]; then ln -sfn '${target}' ~/.claude/projects; elif [ -d ~/.claude/projects ]; then cp -a ~/.claude/projects/. '${target}'/ && rm -rf ~/.claude/projects && ln -s '${target}' ~/.claude/projects; else mkdir -p ~/.claude && ln -s '${target}' ~/.claude/projects; fi"; then
-        log INFO "claude state persisted: ~/.claude/projects -> ${target}"
+    # ${path} is left unquoted on purpose so a leading ~ expands in the sandbox.
+    if sbx_run "if [ -L ${path} ]; then ln -sfn '${target}' ${path}; elif [ -d ${path} ]; then cp -a ${path}/. '${target}'/ && rm -rf ${path} && ln -s '${target}' ${path}; else mkdir -p \"\$(dirname ${path})\" && ln -s '${target}' ${path}; fi"; then
+        log INFO "state persisted: ${path} -> ${target}"
     else
-        log WARN "could not link ~/.claude/projects to ${target}; sessions are lost on sandbox removal"
+        log WARN "could not link ${path} to ${target}; state is lost on sandbox removal"
     fi
 }
 
 # Claude Code: run claude-agent-acp in the sandbox (ACP over stdio).
 run_claude() {
     ensure_sandbox sbx/claude:latest --kit sbx/claude-acp:latest --kit "${OPENSPEC_KIT}" --kit "${CENTRAL_KIT}" --kit "${ANGULAR_MCP_KIT}"
-    persist_claude_state
+    persist_state claude-projects "~/.claude/projects"
     ensure_central
     add_intellij_mcp
     log INFO "connecting: sbx exec -i ${SANDBOX} claude-agent-acp (model ${CLAUDE_DEFAULT_MODEL}, effort ${CLAUDE_DEFAULT_EFFORT})"
