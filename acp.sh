@@ -320,6 +320,7 @@ CLAUDE_DEFAULT_EFFORT="medium"
 #   openspec - installs the OpenSpec CLI
 #   central  - installs the central CLI and allows its network hosts
 #   angular-mcp - installs the Angular CLI (`ng mcp` is the Angular MCP server)
+#   quarkus-agent-mcp - installs Java 25, Maven and the Quarkus Agent MCP server (`quarkus-agent-mcp`)
 # Default: unpinned git references (follow the default branch of this repo).
 # If KIT_LOCAL is set, it is taken as the directory that contains the kit
 # directories (<KIT_LOCAL>/openspec, <KIT_LOCAL>/central, <KIT_LOCAL>/angular-mcp, <KIT_LOCAL>/quarkus-agent-mcp), e.g. KIT_LOCAL=~/bin/kits.
