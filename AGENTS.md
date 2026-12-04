@@ -1,10 +1,10 @@
 # AGENTS.md
 
-Guidance for AI coding agents (Claude Code, Junie, etc.) working in this repository.
+Guidance for AI coding agents (Claude Code, etc.) working in this repository.
 
 ## What this repo is
 
-Tooling that runs coding agents (Claude Code, Junie) inside Docker `sbx` sandboxes and connects them to JetBrains IDEs over ACP (Agent Client Protocol, stdio). There is no build system, test suite or linter. The code is one Bash script plus sandbox kit definitions. Upstream is `Gepardec/agent-sandbox`.
+Tooling that runs coding agents (currently Claude Code) inside Docker `sbx` sandboxes and connects them to JetBrains IDEs over ACP (Agent Client Protocol, stdio). There is no build system, test suite or linter. The code is one Bash script plus sandbox kit definitions. Upstream is `Gepardec/agent-sandbox`.
 
 ## `acp.sh` (the whole program)
 
@@ -13,7 +13,7 @@ Tooling that runs coding agents (Claude Code, Junie) inside Docker `sbx` sandbox
 - `self-install [project-dir]` downloads `acp.sh` from GitHub (`ACP_REF` selects the ref) into `<project>/sbx-acp/`. It checks the shebang and `bash -n` before replacing the old copy.
 - `init [agent] [project-dir]` sets up a project. Other projects normally get a real copy at `<project>/sbx-acp/acp.sh` from `self-install`, so no link is needed. The symlink to `<project>/sbx-acp/acp.sh` only matters when `init` runs from a copy of the script outside that folder, as in this repo (root `acp.sh`). If the target is already a real file it isn't touched. `init` also adds `/sbx-acp/` to `.gitignore`, and writes `sbx-acp/readme.adoc` (a cheat sheet with hard-coded sandbox names). It also always writes a Startup Task run configuration, `.idea/runConfigurations/acp_watch_<agent>.xml`, creating `.idea/runConfigurations/` if needed. Finally it registers the agent in `~/.jetbrains/acp.json`.
 - `watch <agent>` registers the `acp.json` entry, then blocks on `sleep`. When the IDE kills it, a trap removes the entry and runs `sbx stop`.
-- `<agent>` (`claude` or `junie`) is what the IDE runs through `acp.json`. It checks that `sbx` is installed and logged in, calls `ensure_sandbox`, then `exec`s `sbx exec -i <sandbox> claude-agent-acp` (or `junie --acp=true`).
+- `<agent>` (`claude`) is what the IDE runs through `acp.json`. It checks that `sbx` is installed and logged in, calls `ensure_sandbox`, then `exec`s `sbx exec -i <sandbox> claude-agent-acp`.
 
 Things to know before editing:
 
@@ -21,7 +21,7 @@ Things to know before editing:
 - **Naming convention.** `sandbox_name <project-dir> <agent>` yields `<project folder>-<agent>` with `_` and space turned into `-`. It is used for the sandbox name and the `acp.json` entry name in `init`, `watch`, the readme and the main path, so use it instead of recomputing the name.
 - **The script must live in the mounted project folder.** `SCRIPT_DIR` is the project root, or the parent when invoked through `sbx-acp/`. That directory is the sandbox workspace mount, so `sbx-acp/` (logs, `claude-projects/`) is visible inside the sandbox.
 - **`acp.json` editing** uses `jq` (required on the host, checked at runtime) via `acp_json_edit`. The file must be plain JSON without comments. `acp_json_register` creates the file and the `agent_servers` and `default_mcp_settings` sections if missing, and skips an existing entry. `acp_json_unregister` deletes the entry.
-- **Supported agents** are listed in `SUPPORTED_AGENTS`. Adding an agent means a new `run_<agent>` function, a new `case` branch at the bottom, and keeping it in `SUPPORTED_AGENTS`, which `init`, `watch` and the readme all use.
+- **Supported agents** are listed in `SUPPORTED_AGENTS`. To add an agent, append its name there and define a function `run_<agent>` (model it on `run_claude`: `ensure_sandbox <image> --kit ...`, then `exec sbx exec -i ... <acp command>`). The dispatch at the bottom, `init`, `watch` and the readme pick it up automatically.
 - **Sandbox setup.** `ensure_sandbox` creates the sandbox with `--static-mcp none`, so the agent cannot load MCP servers itself. `add_intellij_mcp` attaches the IDE's MCP server (`http://127.0.0.1:64342/stream`) from outside with `sbx mcp add` and `sbx mcp load`. `ensure_central` runs `central login && central add <agent>` non-interactively and logs a banner if the user still has to log in. Passing `no-central-login` as the second argument skips this.
 - **`persist_claude_state`** symlinks `~/.claude/projects` in the sandbox to `sbx-acp/claude-projects`, so transcripts and memory survive `sbx rm`.
 - **Model defaults** for Claude are set in `CLAUDE_DEFAULT_MODEL` and `CLAUDE_DEFAULT_EFFORT`. They are passed as env vars on `sbx exec`, so `central add` rewriting the sandbox's `settings.json` doesn't override them.

@@ -4,7 +4,8 @@
 # The sandbox name (also the acp.json entry name) is "<name of the project folder containing sbx-acp/acp.sh>-<agent>", with '_' and ' ' replaced by '-'.
 
 # Agents this script can run (space separated); used by init, the readme and the dispatch below.
-SUPPORTED_AGENTS="claude junie"
+# To add an agent: append its name here and define a function run_<agent> (see run_claude).
+SUPPORTED_AGENTS="claude"
 
 # Sandbox name, also used as the acp.json entry name: "<project folder>-<agent>" with '_' and ' ' replaced by '-'.
 # usage: sandbox_name <project-dir> <agent>
@@ -362,15 +363,6 @@ run_claude() {
         claude-agent-acp
 }
 
-# Junie: run junie in ACP mode in the sandbox (ACP over stdio).
-run_junie() {
-    ensure_sandbox sbx/junie:latest --kit "${OPENSPEC_KIT}" --kit "${CENTRAL_KIT}" --kit "${ANGULAR_MCP_KIT}"
-    ensure_central
-    add_intellij_mcp
-    log INFO "connecting: sbx exec -i ${SANDBOX} junie --acp=true"
-    exec sbx exec -i "${SANDBOX}" junie --acp=true
-}
-
 # Run a non-interactive command inside the sandbox. stdin is detached and stdout
 # goes to the log, so nothing interferes with the ACP stream of the IDE.
 # central installs to ~/.local/bin, which is not always on PATH for sbx exec.
@@ -473,17 +465,13 @@ ensure_central() {
     fi
 }
 
-case "${AGENT}" in
-    claude)
-        run_claude
-        ;;
-    junie)
-        run_junie
-        ;;
-    "")
-        log ERROR "no agent given (arg 1), expected one of: ${SUPPORTED_AGENTS// /, }"
-        exit 1
-        ;;
+# Dispatch to run_<agent> (defined above) for any agent listed in SUPPORTED_AGENTS.
+if [ -z "${AGENT}" ]; then
+    log ERROR "no agent given (arg 1), expected one of: ${SUPPORTED_AGENTS// /, }"
+    exit 1
+fi
+case " ${SUPPORTED_AGENTS} " in
+    *" ${AGENT} "*) "run_${AGENT}" ;;
     *)
         log ERROR "unsupported agent '${AGENT}', expected one of: ${SUPPORTED_AGENTS// /, }"
         exit 1
