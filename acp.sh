@@ -1,6 +1,5 @@
 #!/bin/bash
-# IMPORTANT: this script must live in the folder that the sandbox should mount.
-# A symbolic link to the script is sufficient.
+# IMPORTANT: this script must live in <project>/sbx-acp/ (the project folder is what the sandbox mounts).
 # The sandbox name (also the acp.json entry name) is "<name of the project folder containing sbx-acp/acp.sh>-<agent>", with '_' and ' ' replaced by '-'.
 
 # Agents this script can run (space separated); used by init, the readme and the dispatch below.
@@ -15,12 +14,13 @@ sandbox_name() {
 
 # Download/update this script from GitHub into ./sbx-acp/ of a project (run by hand, not by the IDE):
 #   cd /path/to/your/project && curl -fsSL https://raw.githubusercontent.com/Gepardec/agent-sandbox/main/acp.sh | bash -s self-install
-#   ./sbx-acp/acp.sh self-install [project-dir]     (update, once downloaded)
-# project-dir defaults to $PWD. Always downloads (when piped there is no file to copy).
+#   ./sbx-acp/acp.sh self-install     (update, once downloaded)
+# Installs into the current directory ($PWD). Always downloads (when piped there is no file to copy).
 # Override (environment): ACP_REF  branch, tag or commit to fetch (default: main)
 if [ "${1:-}" = "self-install" ]; then
     set -eu
-    PROJECT="$(cd "${2:-$PWD}" && pwd)"
+    PROJECT="${PWD}"
+    mkdir -p "${PROJECT}/sbx-acp" || exit 1
     DEST_DIR="${PROJECT}/sbx-acp"
     URL="https://raw.githubusercontent.com/Gepardec/agent-sandbox/${ACP_REF:-main}/acp.sh"
     mkdir -p "${DEST_DIR}"
@@ -95,39 +95,20 @@ acp_json_unregister() {
     echo "removed \"${NAME}\" from ${ACP_JSON}"
 }
 
-# Set up a project (run by hand in a terminal, not by the IDE):
-#   acp.sh init [<agent>] [project-dir]      (agent: one of SUPPORTED_AGENTS, default claude; project-dir defaults to $PWD)
-# Links this script into the project as ./sbx-acp/acp.sh, ignores ./sbx-acp/ in ./.gitignore (created
-# if missing, even without a git repo) and
-# writes ./sbx-acp/readme.adoc and the run configuration .idea/runConfigurations/acp_watch_<agent>.xml. An existing real file ./sbx-acp/acp.sh is never overwritten.
+# Set up the current directory as a project (run by hand in a terminal, not by the IDE):
+#   ./sbx-acp/acp.sh init [<agent>]      (agent: one of SUPPORTED_AGENTS, default claude)
+# Run it from the project root (see self-install).
+# Ignores ./sbx-acp/ in ./.gitignore (created if missing, even without a git repo) and
+# writes ./sbx-acp/readme.adoc and the run configuration .idea/runConfigurations/acp_watch_<agent>.xml.
 # Also adds the acp.json entry (see acp_json_register); watch re-adds it on each project open and removes it on close.
 if [ "${1:-}" = "init" ]; then
-    # Resolve symbolic links portably (readlink -f is missing on older macOS).
-    REAL="$0"
-    while [ -L "${REAL}" ]; do
-        LINK_TARGET="$(readlink "${REAL}")"
-        case "${LINK_TARGET}" in
-            /*) REAL="${LINK_TARGET}" ;;
-            *) REAL="$(dirname "${REAL}")/${LINK_TARGET}" ;;
-        esac
-    done
-    REAL="$(cd "$(dirname "${REAL}")" && pwd)/$(basename "${REAL}")"
     AGENT_NAME="${2:-claude}"
     case " ${SUPPORTED_AGENTS} " in
         *" ${AGENT_NAME} "*) ;;
         *) echo "unsupported agent '${AGENT_NAME}' (${SUPPORTED_AGENTS// /, })" >&2; exit 1 ;;
     esac
-    PROJECT="$(cd "${3:-$PWD}" && pwd)" || exit 1
+    PROJECT="${PWD}"
     mkdir -p "${PROJECT}/sbx-acp" || exit 1
-    LINK="${PROJECT}/sbx-acp/acp.sh"
-    if [ "${LINK}" != "${REAL}" ] && [ -e "${LINK}" ] && [ ! -L "${LINK}" ]; then
-        echo "${LINK} is a regular file, not touching it" >&2
-        exit 1
-    fi
-    if [ "${LINK}" != "${REAL}" ]; then
-        ln -sfn "${REAL}" "${LINK}" || exit 1
-    fi
-    echo "linked ${LINK} -> ${REAL}"
     if ! grep -qxE '/?sbx-acp/?' "${PROJECT}/.gitignore" 2> /dev/null; then
         printf '/sbx-acp/\n' >> "${PROJECT}/.gitignore"
         echo "added /sbx-acp/ to ${PROJECT}/.gitignore (created if missing)"

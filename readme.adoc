@@ -1,0 +1,87 @@
+= Agent Sandbox
+:toc:
+
+Tooling that runs coding agents (currently Claude Code) inside Docker `sbx` sandboxes and connects them to JetBrains IDEs over ACP (Agent Client Protocol, stdio).
+
+== Overview
+
+* `acp.sh` is the whole program: a single Bash file that starts the agent in an isolated sandbox and acts as the ACP bridge for the IDE.
+* `kits/` contains the `sbx` kit definitions (mixins with `<name>.yaml` and `<name>.dockerfile`) that are installed into the sandbox.
+* The sandbox mounts the project folder as its workspace. Logs and agent state live in `sbx-acp/`.
+* The IDE's MCP endpoint (`http://127.0.0.1:64342/stream`) is attached to the agent from the outside. The agent itself cannot load MCP servers from sbx.
+
+== Prerequisites
+
+* https://docs.docker.com/ai/sandboxes/install/[Docker `sbx`], installed and logged in
+* `jq`
+* JetBrains IDE with ACP support
+
+== Quick start: initialize a project
+
+Run in the project root:
+
+[source,bash]
+----
+curl -fsSL https://raw.githubusercontent.com/Gepardec/agent-sandbox/main/acp.sh | bash -s self-install && sbx-acp/acp.sh init
+----
+
+The command does two things:
+
+. `self-install` downloads `acp.sh` to `sbx-acp/acp.sh` in the project.
+. `init` sets up the project:
+** adds `/sbx-acp/` to `.gitignore`
+** writes `sbx-acp/readme.adoc` (a cheat sheet with the sandbox names)
+** creates the run configuration `.idea/runConfigurations/acp_watch_<agent>.xml`
+** registers the agent in `~/.jetbrains/acp.json`
+
+The sandbox is named `<project folder>-<agent>`, for example `my-project-claude`.
+
+== Commands
+
+[source,bash]
+----
+sbx-acp/acp.sh init [agent]                 # set up the current directory as a project
+sbx-acp/acp.sh self-install                 # update acp.sh (ACP_REF selects the Git ref)
+sbx-acp/acp.sh watch <agent>                # register the agent in acp.json, stop it on exit
+sbx-acp/acp.sh claude                       # ACP bridge, started by the IDE -> entry in ~/.jetbrains/acp.json
+----
+
+== Debugging and maintenance
+
+[source,bash]
+----
+tail -f sbx-acp/logs/acp.log     # bridge log
+sbx rm -f <project>-<agent>      # delete the sandbox (needed after kit changes)
+----
+
+== Development on this repo
+
+The repo contains a committed symlink `sbx-acp/acp.sh -> ../acp.sh`, so the root `acp.sh` is already in the place where `init` and the IDE expect it. After cloning, just run:
+
+[source,bash]
+----
+sbx-acp/acp.sh init
+----
+
+To use local kits instead of the GitHub ones, set the environment variable `KIT_LOCAL` in the `acp.json` entry (`~/.jetbrains/acp.json`):
+
+[source,json]
+----
+{
+  "agent_servers": {
+    "<project>-<agent>": {
+      "command": "/path/to/project/sbx-acp/acp.sh",
+      "args": ["claude"],
+      "env": {
+        "KIT_LOCAL": "/path/to/project/kits"
+      }
+    }
+  }
+}
+----
+
+Then recreate the sandbox with `sbx rm -f <project>-<agent>`.
+
+== More
+
+Details for developers and coding agents are in `AGENTS.md`. Upstream: https://github.com/Gepardec/agent-sandbox[Gepardec/agent-sandbox].

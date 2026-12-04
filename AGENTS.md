@@ -10,8 +10,8 @@ Tooling that runs coding agents (currently Claude Code) inside Docker `sbx` sand
 
 `acp.sh` dispatches on `$1`. The subcommands run early and `exit`. Anything else is treated as an agent name and starts the ACP bridge.
 
-- `self-install [project-dir]` downloads `acp.sh` from GitHub (`ACP_REF` selects the ref) into `<project>/sbx-acp/`. It checks the shebang and `bash -n` before replacing the old copy.
-- `init [agent] [project-dir]` sets up a project. Other projects normally get a real copy at `<project>/sbx-acp/acp.sh` from `self-install`, so no link is needed. The symlink to `<project>/sbx-acp/acp.sh` only matters when `init` runs from a copy of the script outside that folder, as in this repo (root `acp.sh`). If the target is already a real file it isn't touched. `init` also adds `/sbx-acp/` to `.gitignore`, and writes `sbx-acp/readme.adoc` (a cheat sheet with hard-coded sandbox names). It also always writes a Startup Task run configuration, `.idea/runConfigurations/acp_watch_<agent>.xml`, creating `.idea/runConfigurations/` if needed. Finally it registers the agent in `~/.jetbrains/acp.json`.
+- `self-install` downloads `acp.sh` from GitHub (`ACP_REF` selects the ref) into `$PWD/sbx-acp/`. It checks the shebang and `bash -n` before replacing the old copy.
+- `init [agent]` sets up the current directory as a project. It does no linking itself, the script is expected at `./sbx-acp/acp.sh` (installed by `self-install`). In this repo `sbx-acp/acp.sh` is a committed symlink to the root `acp.sh` (added with `git add -f`, since `/sbx-acp/` is in `.gitignore`). `init` also adds `/sbx-acp/` to `.gitignore`, and writes `sbx-acp/readme.adoc` (a cheat sheet with hard-coded sandbox names). It also always writes a Startup Task run configuration, `.idea/runConfigurations/acp_watch_<agent>.xml`, creating `.idea/runConfigurations/` if needed. Finally it registers the agent in `~/.jetbrains/acp.json`.
 - `watch <agent>` registers the `acp.json` entry, then blocks on `sleep`. When the IDE kills it, a trap removes the entry and runs `sbx stop`.
 - `<agent>` (`claude`) is what the IDE runs through `acp.json`. It checks that `sbx` is installed and logged in, calls `ensure_sandbox`, then `exec`s `sbx exec -i <sandbox> claude-agent-acp`.
 
@@ -30,7 +30,7 @@ Useful commands:
 
 ```bash
 bash -n acp.sh                                  # syntax check (the only validation available)
-./acp.sh init claude /path/to/project           # set up a project
+./sbx-acp/acp.sh init claude                    # set up the current directory (after self-install)
 KIT_LOCAL=$PWD/kits ./sbx-acp/acp.sh claude     # use local kits instead of the GitHub ones
 sbx rm -f <project>-<agent>                     # recreate a sandbox, needed after kit changes
 tail -f sbx-acp/logs/acp.log                    # debug the bridge
