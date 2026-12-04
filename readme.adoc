@@ -63,6 +63,15 @@ The repo contains a committed symlink `sbx-acp/acp.sh -> ../acp.sh`, so the root
 sbx-acp/acp.sh init
 ----
 
+To test the local `acp.sh` in another folder , copy it by hand and run `init` there.
+
+[source,bash]
+----
+mkdir -p ~/sbx-test-project/sbx-acp
+cp acp.sh ~/sbx-test-project/sbx-acp/acp.sh
+cd ~/sbx-test-project && sbx-acp/acp.sh init
+----
+
 To use local kits instead of the GitHub ones, set the environment variable `KIT_LOCAL` in the `acp.json` entry (`~/.jetbrains/acp.json`):
 
 [source,json]
