@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Mecha Cheetah Shield</title>
+  <defs>
+    <linearGradient id="shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b3550"/>
+      <stop offset="1" stop-color="#0f1424"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f6b93b"/>
+      <stop offset="1" stop-color="#d98a12"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#cfd6e4"/>
+      <stop offset="1" stop-color="#7d889f"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- Shield -->
+  <path d="M256 18 L436 76 V250 C436 372 358 452 256 496 C154 452 76 372 76 250 V76 Z"
+        fill="url(#steel)" stroke="#0a0e1a" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M256 36 L420 88 V250 C420 360 350 434 256 476 C162 434 92 360 92 250 V88 Z"
+        fill="url(#shield)" stroke="#e63946" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- Shield rivets -->
+  <g fill="#cfd6e4" stroke="#0a0e1a" stroke-width="1.5">
+    <circle cx="256" cy="52" r="5"/><circle cx="112" cy="98" r="5"/><circle cx="400" cy="98" r="5"/>
+  </g>
+
+  <!-- Ears -->
+  <g stroke="#0a0e1a" stroke-width="4" stroke-linejoin="round">
+    <polygon points="150,118 205,138 190,185 140,170" fill="url(#metal)"/>
+    <polygon points="362,118 307,138 322,185 372,170" fill="url(#metal)"/>
+  </g>
+  <g fill="#0a0e1a">
+    <polygon points="160,135 192,148 184,170 154,160"/>
+    <polygon points="352,135 320,148 328,170 358,160"/>
+  </g>
+
+  <!-- Head -->
+  <path d="M256 140 L330 160 L375 215 L360 290 L320 345 L285 385 L256 395 L227 385 L192 345 L152 290 L137 215 L182 160 Z"
+        fill="url(#metal)" stroke="#0a0e1a" stroke-width="5" stroke-linejoin="round"/>
+
+  <!-- Forehead center plate -->
+  <polygon points="256,150 282,200 272,262 256,278 240,262 230,200"
+           fill="#2b3550" stroke="#0a0e1a" stroke-width="3" stroke-linejoin="round"/>
+  <line x1="256" y1="160" x2="256" y2="268" stroke="#f6b93b" stroke-width="3"/>
+
+  <!-- Panel seams -->
+  <g stroke="#0a0e1a" stroke-width="3" fill="none" stroke-linecap="round">
+    <path d="M182 160 L215 205"/><path d="M330 160 L297 205"/>
+    <path d="M152 290 L192 270"/><path d="M360 290 L320 270"/>
+  </g>
+
+  <!-- Spots as rivets -->
+  <g fill="#0a0e1a">
+    <circle cx="165" cy="250" r="6"/><circle cx="347" cy="250" r="6"/>
+    <circle cx="178" cy="285" r="5"/><circle cx="334" cy="285" r="5"/>
+    <circle cx="210" cy="190" r="5"/><circle cx="302" cy="190" r="5"/>
+    <circle cx="160" cy="215" r="4"/><circle cx="352" cy="215" r="4"/>
+  </g>
+
+  <!-- Tear marks -->
+  <g fill="#0a0e1a">
+    <polygon points="200,256 218,258 232,345 222,338"/>
+    <polygon points="312,256 294,258 280,345 290,338"/>
+  </g>
+
+  <!-- Eyes (glowing) -->
+  <g filter="url(#glow)" fill="#ff1f1f" stroke="#0a0e1a" stroke-width="3" stroke-linejoin="round">
+    <polygon points="180,226 236,248 228,262 184,250"/>
+    <polygon points="332,226 276,248 284,262 328,250"/>
+  </g>
+  <g fill="#ffd0c0">
+    <polygon points="200,238 224,248 222,254 202,247"/>
+    <polygon points="312,238 288,248 290,254 310,247"/>
+  </g>
+
+  <!-- Angry brow plates -->
+  <g fill="#0a0e1a" stroke="#0a0e1a" stroke-width="3" stroke-linejoin="round">
+    <polygon points="170,206 244,236 244,248 176,222"/>
+    <polygon points="342,206 268,236 268,248 336,222"/>
+  </g>
+
+  <!-- Muzzle -->
+  <polygon points="224,298 288,298 296,350 256,388 216,350"
+           fill="#cfd6e4" stroke="#0a0e1a" stroke-width="4" stroke-linejoin="round"/>
+  <polygon points="240,302 272,302 256,324" fill="#0a0e1a"/>
+  <path d="M256 324 V348 M256 348 L236 362 M256 348 L276 362"
+        stroke="#0a0e1a" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Cheek vents -->
+  <g stroke="#0a0e1a" stroke-width="3" stroke-linecap="round">
+    <path d="M172 310 L196 322"/><path d="M180 326 L202 336"/>
+    <path d="M340 310 L316 322"/><path d="M332 326 L310 336"/>
+  </g>
+</svg>

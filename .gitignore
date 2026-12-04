@@ -1,1 +1,5 @@
 /sbx-acp/
+/presentation/node_modules/
+/presentation/package-lock.json
+/.idea/
+/.mcp.json
