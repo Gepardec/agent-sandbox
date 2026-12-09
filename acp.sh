@@ -111,7 +111,7 @@ readme_mcp_entry() {
 #   ./sbx-acp/acp.sh init [<agent>]      (agent: one of SUPPORTED_AGENTS, default claude)
 # Run it from the project root (see self-install).
 # Ignores ./sbx-acp/ in ./.gitignore (created if missing, even without a git repo) and
-# writes ./sbx-acp/readme.adoc and the run configuration .idea/runConfigurations/acp_watch_<agent>.xml.
+# writes ./sbx-acp/readme.adoc and the run configuration .run/acp_watch_<agent>.run.xml.
 # Also adds the acp.json entry (see acp_json_register); watch re-adds it on each project open and removes it on close.
 if [ "${1:-}" = "init" ]; then
     AGENT_NAME="${2:-claude}"
@@ -153,8 +153,8 @@ if [ "${1:-}" = "init" ]; then
     } > "${PROJECT}/sbx-acp/readme.adoc"
     echo "wrote ${PROJECT}/sbx-acp/readme.adoc"
     # Run configuration "acp watch <agent>" for Settings > Tools > Startup Tasks (see watch below).
-    RUNCFG_DIR="${PROJECT}/.idea/runConfigurations"
-    RUNCFG="${RUNCFG_DIR}/acp_watch_${AGENT_NAME}.xml"
+    RUNCFG_DIR="${PROJECT}/.run"
+    RUNCFG="${RUNCFG_DIR}/acp_watch_${AGENT_NAME}.run.xml"
     mkdir -p "${RUNCFG_DIR}" || exit 1
     if [ -e "${RUNCFG}" ]; then
         echo "${RUNCFG} already exists, skipped"

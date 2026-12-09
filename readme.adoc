@@ -31,7 +31,7 @@ The command does two things:
 . `init` sets up the project:
 ** adds `/sbx-acp/` to `.gitignore`
 ** writes `sbx-acp/readme.adoc` (a cheat sheet with the sandbox names)
-** creates the run configuration `.idea/runConfigurations/acp_watch_<agent>.xml`
+** creates the run configuration `.run/acp_watch_<agent>.run.xml`
 ** registers the agent in `~/.jetbrains/acp.json`
 
 The sandbox is named `<project folder>-<agent>`, for example `my-project-claude`.
