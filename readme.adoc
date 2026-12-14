@@ -8,6 +8,7 @@ Tooling that runs coding agents (currently Claude Code) inside Docker `sbx` sand
 * `acp.sh` is the whole program: a single Bash file that starts the agent in an isolated sandbox and acts as the ACP bridge for the IDE.
 * `kits/` contains the `sbx` kit definitions (mixins with `<name>.yaml` and `<name>.dockerfile`) that are installed into the sandbox.
 * The sandbox mounts the project folder as its workspace. Logs and agent state live in `sbx-acp/`.
+* The `.run/` folder (IDE run configurations) is additionally mounted read-only, so the agent cannot change it. Existing sandboxes keep their old mounts, recreate them with `sbx rm -f <sandbox>`.
 * MCP servers come in two kinds, see <<mcp>>: the IDE's server is attached from the outside, the Angular and Quarkus servers run inside the sandbox.
 
 == Prerequisites

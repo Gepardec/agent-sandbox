@@ -26,6 +26,7 @@ Things to know before editing:
 - **Sandbox setup.** `ensure_sandbox` creates the sandbox with `--static-mcp none`, so the agent cannot load MCP servers itself. `add_intellij_mcp` attaches the IDE's MCP server (`http://127.0.0.1:64342/stream`) from outside with `sbx mcp add` and `sbx mcp load`. `ensure_central` runs `central login && central add <agent>` non-interactively and logs a banner if the user still has to log in. Passing `no-central-login` as the second argument skips this.
 - **`persist_state <name> <sandbox path>`** symlinks a path in the sandbox to `sbx-acp/<name>`, so an agent's state survives `sbx rm`. `run_claude` uses it for `~/.claude/projects` (transcripts and memory). Call it from `run_<agent>` for whatever state another agent needs.
 - **Model defaults** for Claude are set in `CLAUDE_DEFAULT_MODEL` and `CLAUDE_DEFAULT_EFFORT`. They are passed as env vars on `sbx exec`, so `central add` rewriting the sandbox's `settings.json` doesn't override them.
+- **Keep docs in sync.** When changing behavior in `acp.sh` or the kits, check and update `readme.adoc` (user-facing) and this file (`AGENTS.md`) in the same change.
 
 Useful commands:
 

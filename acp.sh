@@ -304,7 +304,13 @@ ensure_sandbox() {
         return 0
     fi
     log INFO "sandbox ${SANDBOX} not found, creating it (image: ${image} $*)"
-    if ! sbx create --no-input --static-mcp none --name "${SANDBOX}" "${image}" "$@" "${WORKSPACE}" >> "${LOGFILE}" 2>&1; then
+    # The workspace goes last; .run/ is mounted additionally as read-only (":ro"),
+    # so the agent cannot change the IDE run configurations.
+    local ro_mounts=()
+    if [ -d "${WORKSPACE}/.run" ]; then
+        ro_mounts+=("${WORKSPACE}/.run:ro")
+    fi
+    if ! sbx create --no-input --static-mcp none --name "${SANDBOX}" "${image}" "$@" "${WORKSPACE}" ${ro_mounts[@]+"${ro_mounts[@]}"} >> "${LOGFILE}" 2>&1; then
         log ERROR "failed to create sandbox ${SANDBOX}"
         exit 1
     fi
