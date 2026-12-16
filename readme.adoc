@@ -81,6 +81,17 @@ The kits do not register the inside servers. They are configured like any stdio 
 
 Do not use `sbx mcp add` for these two: that command runs a server outside the sandbox.
 
+== IDE settings
+
+The agent edits files inside the sandbox, so the IDE has to notice changes made outside of it. In IntelliJ, under _Settings -> Appearance & Behavior -> System Settings_, section _Files_, these settings help:
+
+* _Save files if the IDE is idle for N seconds_ (use a low value, for example 1): your own edits reach the sandbox quickly.
+* _Save files when switching to a different application or a built-in terminal_: same purpose.
+* _Sync external changes: When switching to the IDE window or opening an editor tab_: the IDE rescans the disk when you come back to it.
+* _Sync external changes: Periodically when the IDE is inactive (experimental)_: picks up agent changes even without switching windows.
+
+If a change still does not show up, use _File -> Reload All from Disk_.
+
 == Debugging and maintenance
 
 [source,bash]
