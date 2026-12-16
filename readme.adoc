@@ -85,7 +85,7 @@ Do not use `sbx mcp add` for these two: that command runs a server outside the s
 
 [source,bash]
 ----
-tail -f sbx-acp/logs/acp.log     # bridge log
+tail -f "$(ls -t sbx-acp/logs/acp_*.log | head -1)"     # bridge log (newest run)
 sbx rm -f <project>-<agent>      # delete the sandbox (needed after kit changes)
 ----
 

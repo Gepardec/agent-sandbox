@@ -17,7 +17,7 @@ Tooling that runs coding agents (currently Claude Code) inside Docker `sbx` sand
 
 Things to know before editing:
 
-- **stdout is the ACP JSON stream.** In the bridge path, never print to stdout. Everything goes through `log` into `sbx-acp/logs/acp.log`, and stderr is redirected there too. The `init` and `watch` subcommands run before that redirect and may print normally.
+- **stdout is the ACP JSON stream.** In the bridge path, never print to stdout. Everything goes through `log` into a per-run file `sbx-acp/logs/acp_<yyyy-mm-dd_hh-mm-ss>.log`, and stderr is redirected there too. The `init` and `watch` subcommands run before that redirect and may print normally.
 - **Naming convention.** `sandbox_name <project-dir> <agent>` yields `<project folder>-<agent>` with `_` and space turned into `-`. It is used for the sandbox name and the `acp.json` entry name in `init`, `watch`, the readme and the main path, so use it instead of recomputing the name.
 - **The script must live in the mounted project folder.** `SCRIPT_DIR` is the project root, or the parent when invoked through `sbx-acp/`. That directory is the sandbox workspace mount, so `sbx-acp/` (logs, `claude-projects/`) is visible inside the sandbox.
 - **`acp.json` editing** uses `jq` (required on the host, checked at runtime) via `acp_json_edit`. The file must be plain JSON without comments. `acp_json_register` creates the file and the `agent_servers` and `default_mcp_settings` sections if missing, and skips an existing entry. `acp_json_unregister` deletes the entry.
@@ -36,7 +36,7 @@ bash -n acp.sh                                  # syntax check (the only validat
 ./sbx-acp/acp.sh init claude                    # set up the current directory (after self-install)
 KIT_LOCAL=$PWD/kits ./sbx-acp/acp.sh claude     # use local kits instead of the GitHub ones
 sbx rm -f <project>-<agent>                     # recreate a sandbox, needed after kit changes
-tail -f sbx-acp/logs/acp.log                    # debug the bridge
+tail -f "$(ls -t sbx-acp/logs/acp_*.log | head -1)"   # debug the bridge (newest run)
 ```
 
 ## Kits (`kits/<name>/`)

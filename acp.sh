@@ -232,7 +232,8 @@ fi
 ACP_DIR="${SCRIPT_DIR}/sbx-acp"
 LOGDIR="${ACP_DIR}/logs"
 mkdir -p "${LOGDIR}"
-LOGFILE="${LOGDIR}/acp.log"
+# One log file per run: acp_yyyy-mm-dd_hh-mm-ss.log
+LOGFILE="${LOGDIR}/acp_$(date '+%Y-%m-%d_%H-%M-%S').log"
 
 # Standard log format: <ISO-8601 timestamp> [<LEVEL>] [pid <PID>] <message>
 log() {
