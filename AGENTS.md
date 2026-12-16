@@ -26,6 +26,7 @@ Things to know before editing:
 - **Sandbox setup.** `ensure_sandbox` creates the sandbox with `--static-mcp none`, so the agent cannot load MCP servers itself. `add_intellij_mcp` attaches the IDE's MCP server (`http://127.0.0.1:64342/stream`) from outside with `sbx mcp add` and `sbx mcp load`. `ensure_air` runs `air login && air agents add <agent>` non-interactively and logs a banner if the user still has to log in. Passing `no-air-login` as the second argument skips this.
 - **`persist_state <name> <sandbox path>`** symlinks a path in the sandbox to `sbx-acp/<name>`, so an agent's state survives `sbx rm`. `run_claude` uses it for `~/.claude/projects` (transcripts and memory). Call it from `run_<agent>` for whatever state another agent needs.
 - **Model defaults** for Claude are set in `CLAUDE_DEFAULT_MODEL` and `CLAUDE_DEFAULT_EFFORT`. They are passed as env vars on `sbx exec`, so `air agents add` rewriting the sandbox's `settings.json` doesn't override them.
+- **`acp.sh` must stay executable (755, also in git).** Never edit it with `sed -i` (also not `-i.bak`): in the sandbox this replaces the file with a new one with mode 600 and the executable bit is lost on the host. Use the Edit tool or write in place (e.g. Python `open(..., 'w')`), which keep the mode. Check with `stat -c '%a' acp.sh` and `git diff --summary` after changes.
 - **Keep docs in sync.** When changing behavior in `acp.sh` or the kits, check and update `readme.adoc` (user-facing) and this file (`AGENTS.md`) in the same change.
 
 Useful commands:
