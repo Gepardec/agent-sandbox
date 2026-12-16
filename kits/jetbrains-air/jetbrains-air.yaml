@@ -1,0 +1,23 @@
+# syntax=docker/sandbox-kit:3
+# JetBrains Air CLI (formerly Central CLI) as an overlay mixin.
+#
+# Installs the `air` binary only, using the official installer script, which always
+# installs the latest stable release. `air login` and `air agents add <agent>` are
+# interactive/per-user and stay in acp.sh.
+schemaVersion: "3"
+displayName: JetBrains Air CLI
+description: Installs the latest JetBrains Air CLI.
+sourceUrl: https://www.jetbrains.com
+
+kind: mixin
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      # Download happens at build time, so no install phase is needed.
+      # Hosts reached by `air login/agents add/status` at runtime.
+      runtime:
+        allow:
+          - oauth.account.jetbrains.com
+          - api.jetbrains.cloud
+          - api.jetbrains.ai

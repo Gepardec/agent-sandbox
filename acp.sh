@@ -143,7 +143,7 @@ if [ "${1:-}" = "init" ]; then
             printf '== %s\n\n' "${README_AGENT}"
             printf '=== Bash in sandbox\n[source,shell]\n----\nsbx exec -it "%s" bash\n----\n\n' "${RS}"
             printf '=== JetBrains Air login\n[source,shell]\n----\n'
-            printf "sbx exec -it '%s' bash -lc 'export PATH=\"\$HOME/.local/bin:\$PATH\"; central login && central add %s && central status'\n" "${RS}" "${README_AGENT}"
+            printf "sbx exec -it '%s' bash -lc 'export PATH=\"\$HOME/.local/bin:\$PATH\"; air login && air agents add %s && air status'\n" "${RS}" "${README_AGENT}"
             printf -- '----\n\n'
             printf '=== OpenSpec init\n[source,shell]\n----\n'
             printf "sbx exec -it '%s' bash -lc 'export PATH=\"\$HOME/.local/bin:\$PATH\"; openspec init --tools %s --scope project'\n" "${RS}" "${README_AGENT}"
@@ -242,10 +242,10 @@ log() {
 }
 
 SANDBOX="$(sandbox_name "${SCRIPT_DIR}" "${1}")"
-# Optional second arg "no-central-login": install central, but do not log in.
-CENTRAL_LOGIN=1
-if [ "${2:-}" = "no-central-login" ]; then
-    CENTRAL_LOGIN=0
+# Optional second arg "no-air-login": install air, but do not log in.
+AIR_LOGIN=1
+if [ "${2:-}" = "no-air-login" ]; then
+    AIR_LOGIN=0
 fi
 # Meta information: arguments and working directory
 log INFO "---- acp.sh start ----"
@@ -318,32 +318,32 @@ ensure_sandbox() {
 }
 
 # Default model and effort for Claude Code. Passed as environment variables, so
-# they survive `central add` rewriting ~/.claude/settings.json in the sandbox.
+# they survive `air agents add` rewriting ~/.claude/settings.json in the sandbox.
 CLAUDE_DEFAULT_MODEL="claude-sonnet-5-5"
 CLAUDE_DEFAULT_EFFORT="medium"
 
 # Kits (mixins), see kits/<name>/<name>.yaml:
 #   openspec - installs the OpenSpec CLI
-#   central  - installs the central CLI and allows its network hosts
+#   jetbrains-air - installs the latest JetBrains Air CLI (formerly central)
 #   angular-mcp - installs the Angular CLI (`ng mcp` is the Angular MCP server)
 #   quarkus-agent-mcp - installs Java 25, Maven and the Quarkus Agent MCP server (`quarkus-agent-mcp`)
 # Default: unpinned git references (follow the default branch of this repo).
 # If KIT_LOCAL is set, it is taken as the directory that contains the kit
-# directories (<KIT_LOCAL>/openspec, <KIT_LOCAL>/central, <KIT_LOCAL>/angular-mcp, <KIT_LOCAL>/quarkus-agent-mcp), e.g. KIT_LOCAL=~/bin/kits.
+# directories (<KIT_LOCAL>/openspec, <KIT_LOCAL>/jetbrains-air, <KIT_LOCAL>/angular-mcp, <KIT_LOCAL>/quarkus-agent-mcp), e.g. KIT_LOCAL=~/bin/kits.
 KIT_GIT_BASE="git+https://github.com/Gepardec/agent-sandbox.git#dir=kits"
 if [ -n "${KIT_LOCAL:-}" ]; then
     OPENSPEC_KIT="${KIT_LOCAL%/}/openspec"
-    CENTRAL_KIT="${KIT_LOCAL%/}/central"
+    JETBRAINS_AIR_KIT="${KIT_LOCAL%/}/jetbrains-air"
     ANGULAR_MCP_KIT="${KIT_LOCAL%/}/angular-mcp"
     QUARKUS_AGENT_MCP_KIT="${KIT_LOCAL%/}/quarkus-agent-mcp"
 else
     OPENSPEC_KIT="${KIT_GIT_BASE}/openspec"
-    CENTRAL_KIT="${KIT_GIT_BASE}/central"
+    JETBRAINS_AIR_KIT="${KIT_GIT_BASE}/jetbrains-air"
     ANGULAR_MCP_KIT="${KIT_GIT_BASE}/angular-mcp"
     QUARKUS_AGENT_MCP_KIT="${KIT_GIT_BASE}/quarkus-agent-mcp"
 fi
 log INFO "openspec kit: ${OPENSPEC_KIT}"
-log INFO "central kit: ${CENTRAL_KIT}"
+log INFO "jetbrains-air kit: ${JETBRAINS_AIR_KIT}"
 log INFO "angular-mcp kit: ${ANGULAR_MCP_KIT}"
 log INFO "quarkus-agent-mcp kit: ${QUARKUS_AGENT_MCP_KIT}"
 
@@ -366,9 +366,9 @@ persist_state() {
 
 # Claude Code: run claude-agent-acp in the sandbox (ACP over stdio).
 run_claude() {
-    ensure_sandbox sbx/claude:latest --kit sbx/claude-acp:latest --kit "${OPENSPEC_KIT}" --kit "${CENTRAL_KIT}" --kit "${ANGULAR_MCP_KIT}" --kit "${QUARKUS_AGENT_MCP_KIT}"
+    ensure_sandbox sbx/claude:latest --kit sbx/claude-acp:latest --kit "${OPENSPEC_KIT}" --kit "${JETBRAINS_AIR_KIT}" --kit "${ANGULAR_MCP_KIT}" --kit "${QUARKUS_AGENT_MCP_KIT}"
     persist_state claude-projects "~/.claude/projects"
-    ensure_central
+    ensure_air
     add_intellij_mcp
     log_ready_banner "claude-agent-acp" "${CLAUDE_DEFAULT_MODEL}" "${CLAUDE_DEFAULT_EFFORT}"
     log INFO "connecting: sbx exec -i ${SANDBOX} claude-agent-acp (model ${CLAUDE_DEFAULT_MODEL}, effort ${CLAUDE_DEFAULT_EFFORT})"
@@ -380,18 +380,18 @@ run_claude() {
 
 # Run a non-interactive command inside the sandbox. stdin is detached and stdout
 # goes to the log, so nothing interferes with the ACP stream of the IDE.
-# central installs to ~/.local/bin, which is not always on PATH for sbx exec.
+# Tools installed into ~/.local/bin (e.g. openspec) are not always on PATH for sbx exec.
 sbx_run() {
     sbx exec -t "${SANDBOX}" bash -lc "export PATH=\"\$HOME/.local/bin:\$PATH\"; $*" < /dev/null >> "${LOGFILE}" 2>&1
 }
 
-# IntelliJ MCP server (built-in IDE server), added to sbx after `central add`.
+# IntelliJ MCP server (built-in IDE server), added to sbx after `air agents add`.
 INTELLIJ_MCP_NAME="intellij"
 INTELLIJ_MCP_URL="http://127.0.0.1:64342/stream"
 
 # Interactive login command with agent and sandbox name hard coded (same command as
 # in the generated ./sbx-acp/readme.adoc), to be run in a terminal.
-CENTRAL_LOGIN_CMD="sbx exec -it '${SANDBOX}' bash -lc 'export PATH=\"\$HOME/.local/bin:\$PATH\"; central login && central add ${AGENT} && central status'"
+AIR_LOGIN_CMD="sbx exec -it '${SANDBOX}' bash -lc 'export PATH=\"\$HOME/.local/bin:\$PATH\"; air login && air agents add ${AGENT} && air status'"
 
 # Register the IntelliJ MCP server in sbx and load it into the sandbox.
 # Failures (e.g. server already registered) are logged, not fatal.
@@ -417,12 +417,12 @@ log_login_banner() {
     done <<EOF
 ################################################################################
 ##                                                                            ##
-##   LOGIN REQUIRED: central is not logged in in sandbox ${SANDBOX}
+##   LOGIN REQUIRED: air is not logged in in sandbox ${SANDBOX}
 ##                                                                            ##
 ##   The agent will not work until you log in. Trigger the login by running   ##
 ##   this command in a terminal (also in ${ACP_DIR}/readme.adoc):
 ##                                                                            ##
-##       ${CENTRAL_LOGIN_CMD}
+##       ${AIR_LOGIN_CMD}
 ##                                                                            ##
 ##   Then restart the agent in the IDE.                                       ##
 ##                                                                            ##
@@ -456,45 +456,45 @@ strip_ansi() {
     sed -E $'s/\x1b\\[[0-9;?]*[ -\\/]*[@-~]//g; s/\x1b\\][^\x07\x1b]*(\x07|\x1b\\\\)//g; s/\x1b[@-Z\\\\-_]//g; s/\r//g'
 }
 
-# Make sure central (installed by the central kit) is configured in the sandbox.
-# Login is interactive and cannot happen here -> the user runs CENTRAL_LOGIN_CMD.
-ensure_central() {
-    # central itself is installed (and its network hosts allowed) by the central kit.
+# Make sure air (installed by the jetbrains-air kit) is configured in the sandbox.
+# Login is interactive and cannot happen here -> the user runs AIR_LOGIN_CMD.
+ensure_air() {
+    # air itself is installed by the jetbrains-air kit.
     # A sandbox created before the kit existed has neither -> recreate it.
-    if sbx_run "command -v central"; then
-        log INFO "central installed in ${SANDBOX}"
+    if sbx_run "command -v air"; then
+        log INFO "air installed in ${SANDBOX}"
     else
-        log ERROR "central not found in ${SANDBOX}: it is provided by the central kit; remove the sandbox (sbx rm ${SANDBOX}) so it is recreated with the kit"
+        log ERROR "air not found in ${SANDBOX}: it is provided by the jetbrains-air kit; remove the sandbox (sbx rm ${SANDBOX}) so it is recreated with the kit"
         exit 1
     fi
 
-    # Set analytics consent explicitly, otherwise `central login` asks for it
+    # Set analytics consent explicitly, otherwise `air login` asks for it
     # interactively on the first run (it only asks while the value is "not set").
-    if sbx_run "central config set google-analytics off"; then
-        log INFO "central analytics/error reports turned off"
+    if sbx_run "air config set google-analytics off"; then
+        log INFO "air analytics/error reports turned off"
     else
-        log WARN "could not turn off central analytics in ${SANDBOX}"
+        log WARN "could not turn off air analytics in ${SANDBOX}"
     fi
 
-    # Login and agent setup run inside the sandbox; CENTRAL_LOGIN_CMD does the
+    # Login and agent setup run inside the sandbox; AIR_LOGIN_CMD does the
     # same interactively from a terminal.
-    if [ "${CENTRAL_LOGIN}" -eq 0 ]; then
-        log INFO "no-central-login given: central is installed, skipping login, add and status check"
+    if [ "${AIR_LOGIN}" -eq 0 ]; then
+        log INFO "no-air-login given: air is installed, skipping login, add and status check"
         return 0
     fi
-    sbx_run "central login && central add ${AGENT}" \
-        || log WARN "central login/add failed in ${SANDBOX}"
+    sbx_run "air login && air agents add ${AGENT}" \
+        || log WARN "air login/add failed in ${SANDBOX}"
 
-    # Without a tty central status prints nothing to the log, so capture its
+    # Without a tty air status prints nothing to the log, so capture its
     # output into a variable and write it line by line.
     local status_out status_rc status_line
-    # central emits ANSI colors and terminal queries (OSC/CSI sequences), which
+    # air emits ANSI colors and terminal queries (OSC/CSI sequences), which
     # show up as garbage in the log -> disable colors and strip what is left.
-    status_out="$(sbx exec "${SANDBOX}" bash -lc 'export PATH="$HOME/.local/bin:$PATH"; NO_COLOR=1 TERM=dumb central status' < /dev/null 2>&1)"
+    status_out="$(sbx exec "${SANDBOX}" bash -lc 'export PATH="$HOME/.local/bin:$PATH"; NO_COLOR=1 TERM=dumb air status' < /dev/null 2>&1)"
     status_rc=$?
     status_out="$(printf '%s' "${status_out}" | strip_ansi)"
     while IFS= read -r status_line; do
-        log INFO "central status: ${status_line}"
+        log INFO "air status: ${status_line}"
     done <<< "${status_out}"
     if [ "${status_rc}" -ne 0 ]; then
         log_login_banner
